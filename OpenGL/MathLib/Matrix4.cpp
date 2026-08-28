@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -12,7 +12,3 @@
 \*********************************************************************/
 
 #include "Matrix4.h"
-
-
-
-

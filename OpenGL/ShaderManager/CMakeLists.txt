@@ -1,16 +1,13 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.15)
+project(ShaderManager CXX)
 
-############ MACROS ################
-
-project( ShaderManager CXX )
-
-SET(SHADERMANAGER_SRC
+set(SHADERMANAGER_SRC
 	GPUProgram.cpp
 	GPUProgramManager.cpp
 	GPUShader.cpp
 )
 
-SET(SHADERMANAGER_H
+set(SHADERMANAGER_H
 	GPUProgram.h
 	GPUProgramManager.h
 	GPUShader.h
@@ -22,4 +19,11 @@ add_library(
 	${SHADERMANAGER_H}
 )
 
-target_include_directories (ShaderManager PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(
+	ShaderManager
+	PUBLIC
+	OpenGL::GL
+	GLEW::GLEW
+)
+
+target_include_directories(ShaderManager PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

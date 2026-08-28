@@ -1,10 +1,7 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.15)
+project(OpenGLRenderer CXX)
 
-############ MACROS ################
-
-project( OpenGL CXX )
-
-SET(OPENGL_SRC
+set(OPENGL_SRC
 	Camera3D.cpp
 	CubeBufferObject.cpp
 	FrameBufferObject.cpp
@@ -17,7 +14,7 @@ SET(OPENGL_SRC
 	TextureProjectionOrtho.cpp	
 )
 
-SET(OPENGL_H
+set(OPENGL_H
 	Camera3D.h
 	CubeBufferObject.h
 	FrameBufferObject.h
@@ -30,32 +27,26 @@ SET(OPENGL_H
 	TextureProjectionOrtho.h
 )
 
-###########################
-## Add GLU dependencies#
-###########################
-find_package(GLU REQUIRED)
-include_directories(${GLU_INCLUDE_PATH})
-
-#######################################################
-#### Adding subdirectories (internals libraries)
-#######################################################
-## OpenGL engine
-ADD_SUBDIRECTORY(MathLib)
-ADD_SUBDIRECTORY(ShaderManager)
-ADD_SUBDIRECTORY(TextureManager)
+add_subdirectory(MathLib)
+add_subdirectory(ShaderManager)
+add_subdirectory(TextureManager)
 
 add_library(
-	OpenGL
+	OpenGLRenderer
 	${OPENGL_SRC} 
 	${OPENGL_H}
 )
 
 target_link_libraries(
-	OpenGL
-	#
-	${GLU_LIBRARY}
-	#
-	MathLib	TextureManager ShaderManager
-	)
+	OpenGLRenderer
+	PUBLIC
+	MathLib
+	TextureManager
+	ShaderManager
+	OpenGL::GL
+	OpenGL::GLU
+	GLEW::GLEW
+	GLUT::GLUT
+)
 
-target_include_directories (OpenGL PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(OpenGLRenderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

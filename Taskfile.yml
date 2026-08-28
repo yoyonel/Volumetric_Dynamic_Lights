@@ -1,0 +1,102 @@
+# https://taskfile.dev
+version: '3'
+
+vars:
+  SRC_DIRS: 'OpenGL main.cpp'
+  SRC_FILES:
+    sh: find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) | tr '\n' ' ' && echo "main.cpp"
+  BUILD_DIR: 'build'
+  NPROC:
+    sh: nproc 2>/dev/null || echo 4
+
+tasks:
+  default:
+    desc: 'List all available tasks'
+    cmds:
+      - task --list
+
+  fmt:
+    desc: 'Format domain C++ sources in-place using clang-format'
+    aliases: [format]
+    cmds:
+      - clang-format -i {{.SRC_FILES}}
+      - echo "✨ Formatting completed successfully."
+
+  fmt:check:
+    desc: 'Check formatting without modifying files (fast dry-run)'
+    aliases: [format-check, fmt-check]
+    cmds:
+      - clang-format --dry-run --Werror {{.SRC_FILES}}
+      - echo "✅ All domain C++ sources match clang-format style."
+
+  cppcheck:
+    desc: 'Run multi-threaded cppcheck with incremental cache'
+    cmds:
+      - mkdir -p .cppcheck_cache
+      - >
+        cppcheck
+        -j{{.NPROC}}
+        --cppcheck-build-dir=.cppcheck_cache
+        --max-configs=1
+        -D__linux__
+        --enable=warning,style,performance,portability
+        --inline-suppr
+        --suppress=missingIncludeSystem
+        --suppress=unmatchedSuppression
+        --suppress=passedByValue
+        --suppress=unusedFunction
+        --suppress=useInitializationList
+        --suppress=preprocessorErrorDirective
+        --suppress="*:deps/*"
+        --error-exitcode=0
+        --language=c++
+        --std=c++14
+        -IOpenGL
+        -IOpenGL/MathLib
+        -IOpenGL/ShaderManager
+        -IOpenGL/TextureManager
+        -Ideps/imgui
+        -Ideps/imgui/backends
+        OpenGL main.cpp
+      - echo "✅ cppcheck analysis complete."
+
+  tidy:
+    desc: 'Run fast incremental clang-tidy (sentinel cache, parallel)'
+    cmds:
+      - ./scripts/lint.sh
+
+  tidy:full:
+    desc: 'Run full parallel clang-tidy on all files (no cache)'
+    preconditions:
+      - test -f {{.BUILD_DIR}}/compile_commands.json || (mkdir -p {{.BUILD_DIR}} && cd {{.BUILD_DIR}} && cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .. > /dev/null)
+    cmds:
+      - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^(OpenGL/|main\.cpp)' 'OpenGL/.*|main\.cpp'
+      - echo "✅ Full clang-tidy analysis complete."
+
+  lint:
+    desc: 'Fast incremental lint (formatting check + cppcheck + clang-tidy)'
+    cmds:
+      - task: fmt:check
+      - task: cppcheck
+      - task: tidy
+
+  lint:clean:
+    desc: 'Clean all lint and analysis caches (.lint_cache, .cppcheck_cache)'
+    cmds:
+      - rm -rf .lint_cache .cppcheck_cache
+      - echo "🧹 Lint caches cleared."
+
+  check:
+    desc: 'Alias for task lint'
+    cmds:
+      - task: lint
+
+  loc:
+    desc: 'Count lines of code in domain sources'
+    aliases: [stats]
+    cmds:
+      - >
+        echo "=== Domain C++ Sources LOC ===";
+        find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) -exec wc -l {} + | sort -n;
+        echo "=== main.cpp LOC ===";
+        wc -l main.cpp

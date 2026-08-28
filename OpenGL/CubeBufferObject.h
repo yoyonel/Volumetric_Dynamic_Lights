@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -11,152 +11,134 @@
 *	Share your work and your ideas as much as possible!
 \*********************************************************************/
 
-
 #ifndef _CUBE_BUFFER_OBJECT_OPENGL_
 #define _CUBE_BUFFER_OBJECT_OPENGL_
 
 #ifdef WIN32
-#define NOMINMAX		//for the physx sdk
+#define NOMINMAX  // for the physx sdk
 #include <windows.h>
 #endif
 
-#include "stdlib.h"
+#include "FrameBufferObject.h"
+#include "Frustum.h"
 #include "assert.h"
 #include "stdio.h"
-#include "FrameBufferObject.h"
+#include "stdlib.h"
 
-#include "Frustum.h"
-
-
-typedef enum{
-	CBO_FRUSTUM_POSITIVE_X_ARB =0,
-	CBO_FRUSTUM_NEGATIVE_X_ARB =1,
-	CBO_FRUSTUM_POSITIVE_Y_ARB =2,
-	CBO_FRUSTUM_NEGATIVE_Y_ARB =3,
-	CBO_FRUSTUM_POSITIVE_Z_ARB =4,
-	CBO_FRUSTUM_NEGATIVE_Z_ARB =5
+typedef enum {
+    CBO_FRUSTUM_POSITIVE_X_ARB = 0,
+    CBO_FRUSTUM_NEGATIVE_X_ARB = 1,
+    CBO_FRUSTUM_POSITIVE_Y_ARB = 2,
+    CBO_FRUSTUM_NEGATIVE_Y_ARB = 3,
+    CBO_FRUSTUM_POSITIVE_Z_ARB = 4,
+    CBO_FRUSTUM_NEGATIVE_Z_ARB = 5
 } CBO_Frustum;
-
 
 /**
  *	The CubeBufferObject class allowing to use render to a cube map
  */
-class CubeBufferObject
-{
-private:
+class CubeBufferObject {
+   private:
+    /**
+     *	default constructeur not allowed
+     */
+    CubeBufferObject();
+    /**
+     *	copy constructeur not allowed
+     */
+    CubeBufferObject(CubeBufferObject&);
+    /**
+     * copy assignement operator not allowed
+     */
+    CubeBufferObject& operator=(const CubeBufferObject&);
 
-	/**
-	 *	default constructeur not allowed
-	 */
-	CubeBufferObject();
-	/**
-	 *	copy constructeur not allowed
-	 */
-	CubeBufferObject(CubeBufferObject&);
-	/**
-	 * copy assignement operator not allowed
-	 */
-	CubeBufferObject& operator=(const CubeBufferObject&);
+    /**
+     * the width in pixel of each cube face
+     */
+    unsigned int fboWidth;
+    /**
+     * the height in pixel of each cube face
+     */
+    unsigned int fboHeight;
 
-	/**
-	 * the width in pixel of each cube face
-	 */
-	unsigned int fboWidth;
-	/**
-	 * the height in pixel of each cube face
-	 */
-	unsigned int fboHeight;
+    GLuint cubeMapID;
 
-	GLuint cubeMapID;
+    Frustum frustums[6];
 
-	Frustum frustums[6];
+    Vector3 centerPosition;
 
-	Vector3 centerPosition;
+    unsigned int virtualCubeMapFaceBounds[6][4];
+    unsigned int virtualfaceWidth;
+    unsigned int virtualfaceHeight;
+    unsigned int virtualfaceNoBorderWidth;
+    unsigned int virtualfaceNoBorderHeight;
 
-	unsigned int virtualCubeMapFaceBounds[6][4];
-	unsigned int virtualfaceWidth;
-	unsigned int virtualfaceHeight;
-	unsigned int virtualfaceNoBorderWidth;
-	unsigned int virtualfaceNoBorderHeight;
+    float nearClipPlane, farClipPlane;
 
-	float nearClipPlane, farClipPlane;
+    FrameBufferObject* virtualDepthCubeMap;
 
-	FrameBufferObject* virtualDepthCubeMap;
+   public:
+    /**
+     *	The only available constructor
+     */
+    CubeBufferObject(unsigned int width, unsigned int height, bool hasRGB, GLuint colorBufferFormat = GL_RGB8);
 
-public:
+    /**
+     *	The destructor
+     */
+    ~CubeBufferObject();
 
-	/**
-	 *	The only available constructor
-	 */
-	CubeBufferObject(unsigned int width, unsigned int height, bool hasRGB, GLuint colorBufferFormat=GL_RGB8);
+    /**
+     *
+     */
+    void setCenterPosition(Vector3& centerPos);
+    /**
+     *
+     */
+    void setClipPlanes(float nearClipPlane, float farClipPlane);
+    /**
+     *
+     */
+    void updateFrustums();
 
-	/**
-	 *	The destructor
-	 */
-	~CubeBufferObject();
+    /**
+     *
+     */
+    Frustum& getFrustum(CBO_Frustum cboFrustum);
 
+    /**
+     */
+    void saveAndSetProjectionMatrix() const;
+    /**
+     * @see saveAndSetViewPort
+     */
+    void restoreProjectionMatrix() const;
 
-	/**
-	 *
-	 */
-	void setCenterPosition(Vector3& centerPos);
-	/**
-	 *
-	 */
-	void setClipPlanes(float nearClipPlane, float farClipPlane);
-	/**
-	 *
-	 */
-	void updateFrustums();
+    /**
+     */
+    void saveAndSetViewPort(CBO_Frustum cboFrustum) const;
+    /**
+     */
+    void saveAndSetWholeViewPort() const;
+    /**
+     * @see saveAndSetViewPort
+     */
+    void restoreViewPort() const;
 
-	/**
-	 *
-	 */
-	Frustum& getFrustum(CBO_Frustum cboFrustum);
+    void enableRenderToColorAndDepth() const;
 
+    void disableRenderToColorDepth() const;
 
-	/**
-	 */
-	void saveAndSetProjectionMatrix() const;
-	/**
-	 * @see saveAndSetViewPort
-	 */
-	void restoreProjectionMatrix() const;
+    void bindIndirectionCubeMap();
 
-	/**
-	 */
-	void saveAndSetViewPort(CBO_Frustum cboFrustum) const;
-	/**
-	 */
-	void saveAndSetWholeViewPort() const;
-	/**
-	 * @see saveAndSetViewPort
-	 */
-	void restoreViewPort() const;
+    void bindVirtualDepthMap();
 
+    void bindVirtualColorMap();
 
+    void clearAllBuffers(bool colorBuffer, bool depthBuffer);
 
-	void enableRenderToColorAndDepth() const;
-
-	void disableRenderToColorDepth() const;
-
-
-
-	void bindIndirectionCubeMap();
-
-	void bindVirtualDepthMap();
-
-	void bindVirtualColorMap();
-
-
-	void clearAllBuffers(bool colorBuffer, bool depthBuffer);
-
-	unsigned int getWholeWidth();
-	unsigned int getWholeHeight();
-
+    unsigned int getWholeWidth();
+    unsigned int getWholeHeight();
 };
 
-
-
 #endif
-

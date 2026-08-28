@@ -10,109 +10,97 @@
 #endif
 
 #ifdef __linux__
-	#include <GL/glew.h>
-	#include <GL/glut.h>
-#else
-	#include <glew/glew.h>
-	#include <glut/glut.h>
-#endif
+#include <GL/glew.h>
 
+#include <GL/glut.h>
+#else
+#include <glew/glew.h>
+
+#include <glut/glut.h>
+#endif
 
 #include "MathLib/MathLib.h"
 
+class TextureProjectionOrtho {
+   private:
+   protected:
+   public:
+    /**
+     * La matrice de ModelView servant Ã  gÃ©nerer les coordonnÃ©e de texture.
+     */
+    float matrix[16];
+    /**
+     * Le plan de clipping permettant d'Ã©viter de rendre la projection arriÃ¨re.
+     */
+    double clipPlane[4];
 
+    /**
+     * Le constructeur
+     */
+    TextureProjectionOrtho();
 
-class TextureProjectionOrtho
-{
-private:
+    /**
+     * Le destructeur
+     */
+    virtual ~TextureProjectionOrtho();
 
-protected:
+    /**
+     * Permet de rÃ©gler les propriÃ©tÃ©s de la projections.
+     *
+     * @param position un pointeur sur 3 float indiquant la position de l'origine de la projection
+     * @param rotation un pointeur sur 3 float indiquant les rotations autour des axes X, Y et Z.
+     */
+    void setProperties(float* position, float* rotation, float sizeX, float sizeY);
 
-public:
+    /**
+     * Permet de rÃ©gler les propriÃ©tÃ©s de la projections.
+     *
+     * @param position un pointeur sur 3 float indiquant la position de l'origine de la projection
+     * @param rotation un pointeur sur 3 float indiquant les rotations autour des axes X, Y et Z.
+     * @param fov l'angle d'ouverture de la projection.(example : l'angle d'ouverture d'un spot)
+     * @param aspect :
+     * @param ScaleBiasMatrix la matrice de scale et bias de la projection(*float[16]). Peut Ãªtre utilisÃ© pour changer
+     * la projection d'une texture utilisÃ© seulement dans une partie aprÃ¨s un rendu dans texture par exemple
+     */
+    void setProperties(float* position, float* rotation, float sizeX, float sizeY, float* scaleBiasMatrix);
 
-	/**
-	* La matrice de ModelView servant à génerer les coordonnée de texture.
-	*/
-	float matrix[16];
-	/**
-	* Le plan de clipping permettant d'éviter de rendre la projection arrière.
-	*/
-	double clipPlane[4];
+    /**
+     * Permet d'activer la gÃ©neration de coordonnÃ©e de texture pour l'unitÃ© de texture active.
+     * A la sortie de cette fonction, le mode de matrice est GL_TEXTURE.
+     */
+    void bindProjectionMatrix();
 
-	/**
-	* Le constructeur
-	*/
-	TextureProjectionOrtho();
+    /**
+     * Permet de dÃ©sactiver la gÃ©neration de coordonnÃ©e de texture pour l'unitÃ© de texture active.
+     * A la sortie de cette fonction, le mode de matrice est GL_MODELVIEW.
+     */
+    void unbindProjectionMatrix();
 
-	/**
-	* Le destructeur
-	*/
-	virtual ~TextureProjectionOrtho();
+    /**
+     * Permet d'activer le plan de clipping empechant lma projection arriÃ¨re.
+     *
+     * @param planeID l'identifiant OpenGL du plan de clipping(de la forme GL_CLIP_PLANEi)
+     */
+    inline void bindBackProjClippingPlane(int planeID) {
+        glEnable(planeID);
+        glClipPlane(planeID, clipPlane);
+    }
 
-	/**
-	* Permet de régler les propriétés de la projections.
-	*
-	* @param position un pointeur sur 3 float indiquant la position de l'origine de la projection
-	* @param rotation un pointeur sur 3 float indiquant les rotations autour des axes X, Y et Z. 
-	*/
-	void setProperties(float* position, float* rotation, float sizeX, float sizeY);
+    /**
+     * Permet de dÃ©sactiver le plan de clipping empechant la projection arriÃ¨re.
+     *
+     * @param planeID l'identifiant OpenGL du plan de clipping(de la forme GL_CLIP_PLANEi)
+     */
+    inline void unbindBackProjClippingPlane(int planeID) { glDisable(planeID); }
 
-	/**
-	* Permet de régler les propriétés de la projections.
-	*
-	* @param position un pointeur sur 3 float indiquant la position de l'origine de la projection
-	* @param rotation un pointeur sur 3 float indiquant les rotations autour des axes X, Y et Z.
-	* @param fov l'angle d'ouverture de la projection.(example : l'angle d'ouverture d'un spot)
-	* @param aspect :  
-	* @param ScaleBiasMatrix la matrice de scale et bias de la projection(*float[16]). Peut être utilisé pour changer la projection d'une texture utilisé seulement dans une partie après un rendu dans texture par exemple
-	*/
-	void setProperties(float* position, float* rotation, float sizeX, float sizeY, float* scaleBiasMatrix);
-
-	/**
-	* Permet d'activer la géneration de coordonnée de texture pour l'unité de texture active.
-	* A la sortie de cette fonction, le mode de matrice est GL_TEXTURE.
-	*/
-	void bindProjectionMatrix();
-
-	/**
-	* Permet de désactiver la géneration de coordonnée de texture pour l'unité de texture active.
-	* A la sortie de cette fonction, le mode de matrice est GL_MODELVIEW.
-	*/
-	void unbindProjectionMatrix();
-
-	/**
-	* Permet d'activer le plan de clipping empechant lma projection arrière.
-	*
-	* @param planeID l'identifiant OpenGL du plan de clipping(de la forme GL_CLIP_PLANEi)
-	*/
-	inline void bindBackProjClippingPlane(int planeID)
-	{
-		glEnable(planeID);
-		glClipPlane(planeID,clipPlane);
-	}
-
-	/**
-	* Permet de désactiver le plan de clipping empechant la projection arrière.
-	*
-	* @param planeID l'identifiant OpenGL du plan de clipping(de la forme GL_CLIP_PLANEi)
-	*/
-	inline void unbindBackProjClippingPlane(int planeID)
-	{
-		glDisable(planeID);
-	}
-
-	/**
-	*	Permet de récupérer le plan de clipping empechant la projection arrière.
-	*	L'utilisateur doit donc ce débrouiller seul pour l'activé : il peut ainsi choisir le
-	* numéro OpenGL d'activation du plan (GL_CLIP_PLANEi).
-	*
-	* @return l'équation du plan de clipping.
-	*/
-	inline double* getBackProjClippingPlane()
-	{
-		return &clipPlane[0];
-	}
+    /**
+     *	Permet de rÃ©cupÃ©rer le plan de clipping empechant la projection arriÃ¨re.
+     *	L'utilisateur doit donc ce dÃ©brouiller seul pour l'activÃ© : il peut ainsi choisir le
+     * numÃ©ro OpenGL d'activation du plan (GL_CLIP_PLANEi).
+     *
+     * @return l'Ã©quation du plan de clipping.
+     */
+    inline double* getBackProjClippingPlane() { return &clipPlane[0]; }
 };
-
 
 #endif

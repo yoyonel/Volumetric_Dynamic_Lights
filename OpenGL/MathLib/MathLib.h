@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -14,7 +14,7 @@
 #ifndef MATHLIB_H
 #define MATHLIB_H
 
-//include all math lib files
+// include all math lib files
 
 #include "math.h"
 
@@ -27,6 +27,5 @@
 #include "Plane.h"
 #include "Quaternion.h"
 #include "Matrix4.h"
-
 
 #endif

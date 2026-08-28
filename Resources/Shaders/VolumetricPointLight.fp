@@ -98,6 +98,13 @@ void main()
     float endDepth = max(0.0, iDepth1);
     endDepth = min(worldPosDist, endDepth);
 
+    // Early-out if ray misses light sphere or is fully occluded
+    if (endDepth <= startDepth || iDepth1 <= 0.0)
+    {
+        gl_FragColor = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
 
 // Some options
 #define D_DEPTH_RAY_DITHER
@@ -107,71 +114,38 @@ void main()
 
     // Ray march
     const float tScat = 0.08;
-    const float tAbs = 0.0;
-    const float tExt = 0.0;//tScat + tAbs;
-    float3 curPos = viewPos + viewVecNorm*startDepth;
-#if 0
-    const float stepLen = 0.005; // 200 steps
-#else
-    #ifdef D_SIMPSON_INTEGRAL
-    // I am using Simpson second's rules as the first one was giving some artefact...
-    const float stepLen = 1.0/11.0; // 17-2 samples = 15 a multiple of 3 (required)
-    #else
     const float stepLen = 1.0/11.0;
-    #endif
-#endif
 
-    float stepLenWorld = stepLen * (endDepth-startDepth);
-    float curOpticalDepth = exp(-tExt * stepLenWorld); // we have a first step into the volume as sampling at the edge is not interesting
+    float stepLenWorld = stepLen * (endDepth - startDepth);
+    float3 stepVec = stepLenWorld * viewVecNorm;
+    float3 curPos = viewPos + viewVecNorm * startDepth;
     float scatteredLightAmount = 0.0f;
+
 #ifdef D_DEPTH_RAY_DITHER
-    curPos += stepLenWorld * viewVecNorm * (2.0*pixelRayMarchNoise-1.0);
-#endif
-#if defined(D_TRAPEZIUM_INTEGRAL)
-    int numStep = int(1.0/stepLen)-2; // -2 as first and last are skiped 
-    int stepId = 0;
-#elif defined(D_SIMPSON_INTEGRAL)
-    int numStep = 17-2; // -2 as first and last are skiped
-    int stepId = 0;
+    curPos += stepVec * (2.0 * pixelRayMarchNoise - 1.0);
 #endif
 
-    for(float l=stepLen; l<0.99999; l+=stepLen) // Do not do the first and last steps
+    for(float l = stepLen; l < 0.99999; l += stepLen)
     {
-        curPos += stepLenWorld * viewVecNorm;
+        curPos += stepVec;
         
-        float density = 1.0;
-#ifdef D_3D_VOLUME_NOISE
-        density = texture3D(noise3dTex, curPos*0.08).r;
-#endif
-        
-        float l1 = lighting(lightPosRad, curPos) * stepLenWorld * tScat * density;    // Scattered light at p, TODO: phase function
-        curOpticalDepth *= exp(-tExt * stepLenWorld * density);                       // Atenuate light from p to view (should be half the length at first for center of considered marched segment?)
+        float3 lightDir = lightPosRad.xyz - curPos;
+        float Ldist = length(lightDir);
+        float linearAttenuation = clamp((lightPosRad.w - Ldist) / lightPosRad.w, 0.0, 1.0);
+        float l1 = linearAttenuation * stepLenWorld * tScat;
 
         // Sample the virtual depth cubemap
-        float3 lightDir = (lightPosRad.xyz - curPos);
-        float3 lightDirNorm = -normalize(lightDir); // I should not have to normalise here...
+        float3 lightDirNorm = -lightDir / Ldist;
         vec2 indirection = textureCube(shadowCubeMapIndirectionTex, lightDirNorm).ra;
         float lightPointDepth = texture2D(virtualShadowCubeMapTex, indirection).r;
         
         // Compute the depth map value for the current position
-        float3 lightDirAbs = abs(lightDir.xyz);
+        float3 lightDirAbs = abs(lightDir);
         float lightDirDepth = max(lightDirAbs.x, max(lightDirAbs.y, lightDirAbs.z));
         float curPosDepth = (-1.0 / lightDirDepth) * cubeShadowProjParam.x + cubeShadowProjParam.y;
-        float shadow = (lightPointDepth>curPosDepth) ? 1.0 : 0.0;
+        float shadow = (lightPointDepth > curPosDepth) ? 1.0 : 0.0;
 
-#ifdef D_TRAPEZIUM_INTEGRAL
-        float tWeight = (stepId==0 || stepId==(numStep-1)) ? 1.0 : 2.0;
-        scatteredLightAmount += curOpticalDepth * l1 * shadow * tWeight;
-        stepId++;
-#elif defined(D_SIMPSON_INTEGRAL)
-        // Simpson's composite rule (quadratic)
-        float sWeight = (mod(stepId-1,3) == 2) ? 2 : 3;
-        sWeight = (stepId==0 || stepId==(numStep-1)) ? 1.0 : sWeight;
-        scatteredLightAmount += curOpticalDepth * l1 * shadow * sWeight;
-        stepId++;
-#else
-        scatteredLightAmount += curOpticalDepth * l1 * shadow;
-#endif
+        scatteredLightAmount += l1 * shadow;
     }
     
 #ifdef D_TRAPEZIUM_INTEGRAL
@@ -180,7 +154,7 @@ void main()
     scatteredLightAmount *= 3.0/8.0;
 #endif
 
-    gl_FragColor = float4(scatteredLightAmount*lightColor.rgb , curOpticalDepth);
+    gl_FragColor = float4(scatteredLightAmount * lightColor.rgb, 1.0);
 }
 
 

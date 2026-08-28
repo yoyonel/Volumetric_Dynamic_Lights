@@ -1,0 +1,7 @@
+build/
+.cache/
+.conan2/
+.lint_cache/
+.cppcheck_cache/
+*.user
+.DS_Store

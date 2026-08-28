@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -13,9 +13,6 @@
 
 #include "Vector2.h"
 
-
-const Vector2 vec2_origin( 0.0f, 0.0f );
-const Vector2 vec2_Xaxis( 1.0f, 0.0f );
-const Vector2 vec2_Yaxis( 0.0f, 1.0f );
-
-
+const Vector2 vec2_origin(0.0f, 0.0f);
+const Vector2 vec2_Xaxis(1.0f, 0.0f);
+const Vector2 vec2_Yaxis(0.0f, 1.0f);

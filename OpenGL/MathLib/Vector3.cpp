@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -13,12 +13,7 @@
 
 #include "Vector3.h"
 
-
-const Vector3 vec3_origin( 0.0f, 0.0f, 0.0f );
-const Vector3 vec3_Xaxis( 1.0f, 0.0f, 0.0f );
-const Vector3 vec3_Yaxis( 0.0f, 1.0f, 0.0f );
-const Vector3 vec3_Zaxis( 0.0f, 0.0f, 1.0f );
-
-
-
-
+const Vector3 vec3_origin(0.0f, 0.0f, 0.0f);
+const Vector3 vec3_Xaxis(1.0f, 0.0f, 0.0f);
+const Vector3 vec3_Yaxis(0.0f, 1.0f, 0.0f);
+const Vector3 vec3_Zaxis(0.0f, 0.0f, 1.0f);

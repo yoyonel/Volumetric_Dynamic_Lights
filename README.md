@@ -21,3 +21,26 @@ je suis parti des sources de la version Windows et je me suis inspiré des CMake
 Error: “Inconsistency detected by ld.so: dl-version.c: 224”
 http://stackoverflow.com/questions/20007961/error-running-a-compiled-c-file-uses-opengl-error-inconsistency-detected
 Du coup j’ai spécifié à la main ou chopper la lib OpenGL depuis le cmake-gui: OPENGL_gl_LIBRARY : /usr/lib/nvidia-331-updates/libGL.so
+
+## Build & Run (Rootless / Modernisé)
+
+### 1. Via Podman / Docker (Isolé & Reproductible)
+```bash
+# Build de l'image
+make podman-build    # ou: podman build -t volumetric-lights .
+
+# Lancement (avec accès GPU/X11)
+make podman-run      # ou: docker-run
+```
+
+### 2. Via CMake Local (Linuxbrew / Système)
+```bash
+make
+make run
+```
+
+### 3. Via Conan 2.x
+```bash
+make conan
+```
+

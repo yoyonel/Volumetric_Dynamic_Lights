@@ -1,10 +1,7 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.15)
+project(TextureManager CXX)
 
-############ MACROS ################
-
-project( TextureManager CXX )
-
-SET(TEXTUREMANAGER_SRC
+set(TEXTUREMANAGER_SRC
 	ImageBMP.cpp
 	Image.cpp
 	ImageTGA.cpp
@@ -15,7 +12,7 @@ SET(TEXTUREMANAGER_SRC
 	TextureManager.cpp
 )
 
-SET(TEXTUREMANAGER_H
+set(TEXTUREMANAGER_H
 	ImageBMP.h
 	Image.h
 	ImageTGA.h
@@ -32,7 +29,15 @@ add_library(
 	${TEXTUREMANAGER_H}
 )
 
-target_include_directories (
+target_link_libraries(
+	TextureManager
+	PUBLIC
+	OpenGL::GL
+	OpenGL::GLU
+	GLEW::GLEW
+)
+
+target_include_directories(
 	TextureManager 
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 )

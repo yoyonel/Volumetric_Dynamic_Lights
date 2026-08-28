@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -13,9 +13,6 @@
 
 #include "Plane.h"
 
-
-const Plane plane_x(Vector3(1.0f,0.0f,0.0f),0.0f);
-const Plane plane_y(Vector3(0.0f,1.0f,0.0f),0.0f);
-const Plane plane_z(Vector3(0.0f,0.0f,1.0f),0.0f);
-
-
+const Plane plane_x(Vector3(1.0f, 0.0f, 0.0f), 0.0f);
+const Plane plane_y(Vector3(0.0f, 1.0f, 0.0f), 0.0f);
+const Plane plane_z(Vector3(0.0f, 0.0f, 1.0f), 0.0f);

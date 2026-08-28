@@ -4,44 +4,179 @@
 //  Created by Sébastien Hillaire
 //
 
-
+#include <algorithm>
+#include <chrono>
 #include <iostream>
-#include <time.h>
 #include <math.h>
+#include <time.h>
 
 #ifdef __linux__
 #include <GL/glew.h>
+
+#include <GL/freeglut.h>
 #include <GL/glut.h>
+#include <GL/glx.h>
 #else
 #include <glew/glew.h>
+
 #include <glut/glut.h>
 #endif
 
-
-#include "GPUProgramManager.h"
 #include "Camera3D.h"
-#include "Frustum.h"
-#include "TextureManager.h"
-#include "OGLShapes.h"
-
-#include "FrameBufferObject.h"
 #include "CubeBufferObject.h"
+#include "FrameBufferObject.h"
+#include "Frustum.h"
+#include "GPUProgramManager.h"
 #include "GpuTimerQuery.h"
+#include "OGLShapes.h"
+#include "TextureManager.h"
+#include "imgui.h"
+#include "imgui_impl_glut.h"
+#include "imgui_impl_opengl2.h"
 
-#ifndef max
-#define max(a,b) ((a) > (b) ? (a) : (b))
+// #define D_GPU_PERF
+
+static const bool depthAsRGBA = false;
+
+// UI State & Options
+static bool gShowUI = true;
+static bool gShowHUD = true;
+static bool gIsFullscreen = false;
+static int gSavedWindowWidth = 1280;
+static int gSavedWindowHeight = 720;
+static int gSavedWindowPosX = 100;
+static int gSavedWindowPosY = 100;
+
+// Dynamic Light parameters
+static float gLightColorRGB[3] = {4.0f * 0.7f, 2.0f * 0.7f, 1.0f * 0.7f};
+static float gLightPos[3] = {2.7f, 1.5f, 3.0f};
+static float gLightRadius = 7.0f;
+static float gMovingLightSpeed = 2.0f;
+static int gCubeShadowResIndex = 2;  // 256x256
+
+// Optimization & Quality settings
+static int gVolumetricResDiv = 2;  // 1=Full, 2=Half (default), 4=Quarter
+static bool gShadowCache = true;   // Skip 6-face shadow map when light/scene is static
+static bool gShadowDirty = true;
+
+// Benchmark harness
+static int gBenchFrames = 0;
+static std::vector<double> gBenchFrameTimes;
+
+// Frametime graph
+static float gFrameTimeHistory[120] = {0};
+static int gFrameTimeOffset = 0;
+
+// FPS Counter and Timing
+static float gCurrentFPS = 0.0f;
+static float gCurrentFrameTimeMs = 0.0f;
+static int gFrameCount = 0;
+static double gAccumTime = 0.0;
+static auto gLastTime = std::chrono::high_resolution_clock::now();
+
+void idle() {
+    glutPostRedisplay();
+}
+
+void disableVSync() {
+#if defined(__linux__)
+    typedef int (*PFNGLXSWAPINTERVALSGIPROC)(int);
+    typedef int (*PFNGLXSWAPINTERVALMESAPROC)(int);
+    typedef void (*PFNGLXSWAPINTERVALEXTPROC)(Display*, GLXDrawable, int);
+
+    PFNGLXSWAPINTERVALEXTPROC glXSwapIntervalEXT_func =
+        (PFNGLXSWAPINTERVALEXTPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalEXT");
+    if (glXSwapIntervalEXT_func) {
+        Display* dpy = glXGetCurrentDisplay();
+        GLXDrawable drawable = glXGetCurrentDrawable();
+        if (dpy && drawable) {
+            glXSwapIntervalEXT_func(dpy, drawable, 0);
+        }
+    }
+
+    PFNGLXSWAPINTERVALMESAPROC glXSwapIntervalMESA_func =
+        (PFNGLXSWAPINTERVALMESAPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalMESA");
+    if (glXSwapIntervalMESA_func) {
+        glXSwapIntervalMESA_func(0);
+    }
+
+    PFNGLXSWAPINTERVALSGIPROC glXSwapIntervalSGI_func =
+        (PFNGLXSWAPINTERVALSGIPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalSGI");
+    if (glXSwapIntervalSGI_func) {
+        glXSwapIntervalSGI_func(0);
+    }
 #endif
-#ifndef min
-#define min(a,b) ((a) < (b) ? (a) : (b))
-#endif
+}
 
-//#define D_GPU_PERF
+void toggleFullscreen() {
+    gIsFullscreen = !gIsFullscreen;
+    if (gIsFullscreen) {
+        gSavedWindowWidth = glutGet(GLUT_WINDOW_WIDTH);
+        gSavedWindowHeight = glutGet(GLUT_WINDOW_HEIGHT);
+        gSavedWindowPosX = glutGet(GLUT_WINDOW_X);
+        gSavedWindowPosY = glutGet(GLUT_WINDOW_Y);
+        glutFullScreen();
+    } else {
+        glutLeaveFullScreen();
+        glutReshapeWindow(gSavedWindowWidth, gSavedWindowHeight);
+        glutPositionWindow(gSavedWindowPosX, gSavedWindowPosY);
+    }
+    disableVSync();
+}
 
-static const bool depthAsRGBA = true;
+void renderHUD(float fps, float frameTimeMs, int width, int height, int temporalMode, int blurMode, bool noise,
+               float moveLight) {
+    if (!gShowHUD) return;
 
-clock_t lastClock, currentClock;
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glUseProgram(0);
 
-Frustum  gFrustum;
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    gluOrtho2D(0, width, 0, height);
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    char line1[128];
+    snprintf(line1, sizeof(line1), "FPS: %.1f (%.2f ms) | GPU: Intel Iris Xe (VSync: OFF)", fps, frameTimeMs);
+
+    const char* tempStr[] = {"OFF", "Blend", "TAA Upsampling"};
+    const char* blurStr[] = {"OFF", "5-tap Bilateral", "9-tap Bilateral"};
+    char line2[128];
+    snprintf(line2, sizeof(line2), "[T] Temporal: %s | [B] Blur: %s", tempStr[temporalMode % 3], blurStr[blurMode % 3]);
+
+    char line3[128];
+    snprintf(line3, sizeof(line3), "[N] Noise: %s | [L] Move Light: %s | [F1/H] Toggle GUI | [F11] Fullscreen",
+             noise ? "ON" : "OFF", moveLight > 0.5f ? "ON" : "OFF");
+
+    auto drawString = [](int x, int y, const char* str, float r, float g, float b) {
+        glColor3f(0.0f, 0.0f, 0.0f);
+        glRasterPos2i(x + 1, y - 1);
+        for (const char* c = str; *c != '\0'; c++)
+            glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, *c);
+        glColor3f(r, g, b);
+        glRasterPos2i(x, y);
+        for (const char* c = str; *c != '\0'; c++)
+            glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, *c);
+    };
+
+    drawString(15, height - 25, line1, 0.0f, 1.0f, 0.2f);
+    drawString(15, height - 48, line2, 0.2f, 0.8f, 1.0f);
+    drawString(15, height - 71, line3, 1.0f, 0.9f, 0.3f);
+
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
+    glEnable(GL_DEPTH_TEST);
+}
+
+Frustum gFrustum;
 Camera3D gCamera;
 bool gbUp;
 bool gbDown;
@@ -55,10 +190,10 @@ float           gfWindowViewPortWidth=640.0f;
 float           gfWindowViewPortHeight=480.0f;
 /**/
 /**/
-int             giWindowViewPortWidth=1280;
-int             giWindowViewPortHeight=720;
-float           gfWindowViewPortWidth=1280.0f;
-float           gfWindowViewPortHeight=720.0f;
+int giWindowViewPortWidth = 1280;
+int giWindowViewPortHeight = 720;
+float gfWindowViewPortWidth = 1280.0f;
+float gfWindowViewPortHeight = 720.0f;
 /**/
 /**
 int             giWindowViewPortWidth=1920;
@@ -70,9 +205,9 @@ float           gfWindowViewPortHeight=1080.0f;
 float gfElapsedTime;
 
 bool useBilateralUpsampling = true;
-bool useTemporalNoise = false;
+bool useTemporalNoise = true;
 float movingLight = 0.0f;
-int useTemporalUpsampling = 0;
+int useTemporalUpsampling = 2;  // Full temporal TAA upsampling by default
 float maxCurrentFrameContribution = 0.3f;
 
 // forward declarations
@@ -90,63 +225,57 @@ GLuint gpupSurface_lightColor = 0;
 GLuint gpupSurface_objectMat = 0;
 
 const GPUProgram* gpupVolumetricPointLight = NULL;
-GLuint            gpupVolumetricPointLight_viewDepthTex = 0;
-GLuint            gpupVolumetricPointLight_shadowCubeMapIndirectionTex = 0;
-GLuint            gpupVolumetricPointLight_virtualShadowCubeMapTex = 0;
-GLuint            gpupVolumetricPointLight_halfDepthTex = 0;
-GLuint            gpupVolumetricPointLight_noise3dTex = 0;
-GLuint            gpupVolumetricPointLight_noise2dTex = 0;
-GLuint            gpupVolumetricPointLight_invVP = 0;
-GLuint            gpupVolumetricPointLight_viewPos = 0;
-GLuint            gpupVolumetricPointLight_linearDepthParam = 0;
-GLuint            gpupVolumetricPointLight_lightPosRad = 0;
-GLuint            gpupVolumetricPointLight_lightColor = 0;
-GLuint            gpupVolumetricPointLight_cubeShadowProjParam = 0;
-GLuint            gpupVolumetricPointLight_noiseTexturesSize = 0;
-GLuint            gpupVolumetricPointLight_noiseOffset = 0;
-GLuint            gpupVolumetricPointLight_rtResolutionAndInv = 0;
-
+GLuint gpupVolumetricPointLight_viewDepthTex = 0;
+GLuint gpupVolumetricPointLight_shadowCubeMapIndirectionTex = 0;
+GLuint gpupVolumetricPointLight_virtualShadowCubeMapTex = 0;
+GLuint gpupVolumetricPointLight_halfDepthTex = 0;
+GLuint gpupVolumetricPointLight_noise3dTex = 0;
+GLuint gpupVolumetricPointLight_noise2dTex = 0;
+GLuint gpupVolumetricPointLight_invVP = 0;
+GLuint gpupVolumetricPointLight_viewPos = 0;
+GLuint gpupVolumetricPointLight_linearDepthParam = 0;
+GLuint gpupVolumetricPointLight_lightPosRad = 0;
+GLuint gpupVolumetricPointLight_lightColor = 0;
+GLuint gpupVolumetricPointLight_cubeShadowProjParam = 0;
+GLuint gpupVolumetricPointLight_noiseTexturesSize = 0;
+GLuint gpupVolumetricPointLight_noiseOffset = 0;
+GLuint gpupVolumetricPointLight_rtResolutionAndInv = 0;
 
 const GPUProgram* gpupBilatDirBlur = NULL;
-GLuint            gpupBilatDirBlur_blurDirStep = 0;
-GLuint            gpupBilatDirBlur_textureSrc = 0;
-
+GLuint gpupBilatDirBlur_blurDirStep = 0;
+GLuint gpupBilatDirBlur_textureSrc = 0;
 
 const GPUProgram* gpupTemporalBlend = NULL;
-GLuint            gpupTemporalBlend_texVolumetricPrevFrame = 0;
+GLuint gpupTemporalBlend_texVolumetricPrevFrame = 0;
 
 const GPUProgram* gpupTemporalUpsample = NULL;
-GLuint            gpupTemporalUpsample_texVolumetricPrevFrame = 0;
-GLuint            gpupTemporalUpsample_texVolumDepthPrevFrame = 0;
-GLuint            gpupTemporalUpsample_texVolumDepthCurrFrame = 0;
-GLuint            gpupTemporalUpsample_viewPos = 0;
-GLuint            gpupTemporalUpsample_prevViewPos = 0;
-GLuint            gpupTemporalUpsample_linearDepthParam = 0;
-GLuint            gpupTemporalUpsample_invVP = 0;
-GLuint            gpupTemporalUpsample_prevInvVP = 0;
-GLuint            gpupTemporalUpsample_prevFrameVP = 0;
-GLuint            gpupTemporalUpsample_timeBasedMaxContribution = 0;
-
+GLuint gpupTemporalUpsample_texVolumetricPrevFrame = 0;
+GLuint gpupTemporalUpsample_texVolumDepthPrevFrame = 0;
+GLuint gpupTemporalUpsample_texVolumDepthCurrFrame = 0;
+GLuint gpupTemporalUpsample_viewPos = 0;
+GLuint gpupTemporalUpsample_prevViewPos = 0;
+GLuint gpupTemporalUpsample_linearDepthParam = 0;
+GLuint gpupTemporalUpsample_invVP = 0;
+GLuint gpupTemporalUpsample_prevInvVP = 0;
+GLuint gpupTemporalUpsample_prevFrameVP = 0;
+GLuint gpupTemporalUpsample_timeBasedMaxContribution = 0;
 
 const GPUProgram* gpupBilatDirBlur2 = NULL;
-GLuint            gpupBilatDirBlur2_blurDirStep = 0;
-GLuint            gpupBilatDirBlur2_textureSrc = 0;
-GLuint            gpupBilatDirBlur2_textureDepth = 0;
-
+GLuint gpupBilatDirBlur2_blurDirStep = 0;
+GLuint gpupBilatDirBlur2_textureSrc = 0;
+GLuint gpupBilatDirBlur2_textureDepth = 0;
 
 const GPUProgram* gpupDepthDownSample = NULL;
-GLuint            gpupDepthDownSample_hiResDepthTex = 0;
-GLuint            gpupDepthDownSample_offsets = 0;
-
+GLuint gpupDepthDownSample_hiResDepthTex = 0;
+GLuint gpupDepthDownSample_offsets = 0;
 
 const GPUProgram* gpupComposite = NULL;
-GLuint            gpupComposite_hdrLinTex = 0;
-GLuint            gpupComposite_hdrVolTex = 0;
-GLuint            gpupComposite_hiResDepthTex = 0;
-GLuint            gpupComposite_halfDepthTex = 0;
-GLuint            gpupComposite_upsampleOffsets = 0;
-GLuint            gpupComposite_rtResolutionAndInv = 0;
-
+GLuint gpupComposite_hdrLinTex = 0;
+GLuint gpupComposite_hdrVolTex = 0;
+GLuint gpupComposite_hiResDepthTex = 0;
+GLuint gpupComposite_halfDepthTex = 0;
+GLuint gpupComposite_upsampleOffsets = 0;
+GLuint gpupComposite_rtResolutionAndInv = 0;
 
 GLuint giRenderedTexture;
 GLuint giRedTexture;
@@ -155,98 +284,294 @@ GLuint giRaymarchNoiseTexture;
 unsigned int gu2dNoiseTextureSize;
 unsigned int gu3dNoiseTextureSize;
 
-FrameBufferObject* lpMainFBO;
-FrameBufferObject* lpVolumetricFBO[2];
-FrameBufferObject* lpHalfResDepthFBO[2];
-FrameBufferObject* lpTempHalfResColorFBO;
+FrameBufferObject* lpMainFBO = NULL;
+FrameBufferObject* lpVolumetricFBO[2] = {NULL, NULL};
+FrameBufferObject* lpHalfResDepthFBO[2] = {NULL, NULL};
+FrameBufferObject* lpTempHalfResColorFBO = NULL;
 
-CubeBufferObject* cubeShadow;
+CubeBufferObject* cubeShadow = NULL;
 
 int currentVolumetricFboId = 0;
 
-int volumetricBlur = 0;
+int volumetricBlur = 2;  // 9-tap Bilateral Blur by default
 
-void
-reshape (int w, int h)
-{
-    int giWindowViewPortWidth = w;
-    int giWindowViewPortHeight = h;
-    if (giWindowViewPortWidth<=0 )
-    {
-        giWindowViewPortWidth=1;
+void rebuildCubeShadow(unsigned int res) {
+    if (cubeShadow) {
+        delete cubeShadow;
     }
-    if (giWindowViewPortHeight<=0 )
-    {
-        giWindowViewPortHeight=1;
-    }
-    
-    glViewport (0, 0, (GLsizei)giWindowViewPortWidth, (GLsizei)giWindowViewPortHeight);
-    gProjectionMatrix.setPerspective(1.0f, gfWindowViewPortWidth/gfWindowViewPortHeight, 1.0f, 1000.0f);
-    
-    /*    glMatrixMode (GL_PROJECTION);
-    glLoadIdentity ();
-    //glOrtho(0.0, (GLdouble)gfWindowViewPortWidth, 0.0, (GLdouble)gfWindowViewPortHeight, 0.0, 1.0);
-    //glFrustum(-1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 100.0f);
-    gluPerspective(70.0f, gfWindowViewPortWidth/gfWindowViewPortHeight, 0.1f, 1000.0f);
-    glMatrixMode (GL_MODELVIEW);
-    glLoadIdentity ();*/
+    cubeShadow = new CubeBufferObject(res, res, false, GL_RGBA8);
 }
 
-void renderScene()
-{
+void releaseFBOs() {
+    if (lpMainFBO) {
+        delete lpMainFBO;
+        lpMainFBO = NULL;
+    }
+    for (int i = 0; i < 2; ++i) {
+        if (lpVolumetricFBO[i]) {
+            delete lpVolumetricFBO[i];
+            lpVolumetricFBO[i] = NULL;
+        }
+        if (lpHalfResDepthFBO[i]) {
+            delete lpHalfResDepthFBO[i];
+            lpHalfResDepthFBO[i] = NULL;
+        }
+    }
+    if (lpTempHalfResColorFBO) {
+        delete lpTempHalfResColorFBO;
+        lpTempHalfResColorFBO = NULL;
+    }
+}
+
+void createFBOs(int w, int h) {
+    releaseFBOs();
+
+    const unsigned int colorBufferInternalFormat = GL_RGBA16F_ARB;
+    const unsigned int colorBufferInternalFormat32F = GL_RGBA16F_ARB;
+    const unsigned int colorBufferInternalFormatRGBA8 = GL_RGBA8;
+    const unsigned int colorBufferSWRAP = GL_CLAMP_TO_EDGE;
+    const unsigned int colorBufferTWRAP = GL_CLAMP_TO_EDGE;
+    const unsigned int colorBufferFilterLinear = GL_LINEAR;
+    const unsigned int colorBufferFilterNearest = GL_NEAREST;
+    const unsigned int halfResDepthFormat = depthAsRGBA ? colorBufferInternalFormatRGBA8 : colorBufferInternalFormat32F;
+
+    lpMainFBO = new FrameBufferObject(w, h, 1, &colorBufferInternalFormat, &colorBufferSWRAP, &colorBufferTWRAP,
+                                      &colorBufferFilterNearest, &colorBufferFilterNearest, FBO_DepthBufferType_TEXTURE,
+                                      GL_NEAREST, GL_NEAREST);
+    int resolutionDiv = gVolumetricResDiv;
+    if (resolutionDiv < 1) resolutionDiv = 1;
+    int volW = std::max(1, w / resolutionDiv);
+    int volH = std::max(1, h / resolutionDiv);
+
+    for (int i = 0; i < 2; ++i) {
+        lpVolumetricFBO[i] =
+            new FrameBufferObject(volW, volH, 1, &colorBufferInternalFormat, &colorBufferSWRAP, &colorBufferTWRAP,
+                                  &colorBufferFilterLinear, &colorBufferFilterLinear, FBO_DepthBufferType_NONE);
+        lpHalfResDepthFBO[i] = new FrameBufferObject(
+            volW, volH, 1, &halfResDepthFormat, &colorBufferSWRAP, &colorBufferTWRAP, &colorBufferFilterNearest,
+            &colorBufferFilterNearest, FBO_DepthBufferType_NONE, GL_NEAREST, GL_NEAREST);
+    }
+    lpTempHalfResColorFBO =
+        new FrameBufferObject(volW, volH, 1, &colorBufferInternalFormatRGBA8, &colorBufferSWRAP, &colorBufferTWRAP,
+                              &colorBufferFilterLinear, &colorBufferFilterNearest, FBO_DepthBufferType_NONE);
+}
+
+void renderImGui() {
+    ImGui_ImplOpenGL2_NewFrame();
+    ImGui_ImplGLUT_NewFrame();
+    ImGui::NewFrame();
+
+    if (gShowUI) {
+        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(440, 600), ImGuiCond_FirstUseEver);
+
+        if (ImGui::Begin("Volumetric Dynamic Lights - Suckless Controls", &gShowUI, ImGuiWindowFlags_MenuBar)) {
+            if (ImGui::BeginMenuBar()) {
+                if (ImGui::BeginMenu("Window")) {
+                    if (ImGui::MenuItem("Toggle Fullscreen (F11)", NULL, gIsFullscreen)) toggleFullscreen();
+                    if (ImGui::MenuItem("Show HUD Overlay", NULL, gShowHUD)) gShowHUD = !gShowHUD;
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("Theme")) {
+                    if (ImGui::MenuItem("Dark Theme")) ImGui::StyleColorsDark();
+                    if (ImGui::MenuItem("Classic Theme")) ImGui::StyleColorsClassic();
+                    if (ImGui::MenuItem("Light Theme")) ImGui::StyleColorsLight();
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMenuBar();
+            }
+
+            // 1. Performance & GPU
+            if (ImGui::CollapsingHeader("Performance & GPU Metrics", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("GPU: Intel Iris Xe (Compatibility Profile)");
+                ImGui::Text("Resolution: %dx%d", giWindowViewPortWidth, giWindowViewPortHeight);
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.2f, 1.0f), "FPS: %.1f (%.2f ms)", gCurrentFPS,
+                                   gCurrentFrameTimeMs);
+                ImGui::PlotLines("Frame Time (ms)", gFrameTimeHistory, 120, gFrameTimeOffset, NULL, 0.0f, 20.0f,
+                                 ImVec2(0, 50));
+
+                if (ImGui::Button(gIsFullscreen ? "Exit Fullscreen (F11)" : "Enter Fullscreen (F11)")) {
+                    toggleFullscreen();
+                }
+                ImGui::SameLine();
+                ImGui::Checkbox("HUD Overlay", &gShowHUD);
+            }
+
+            // 2. Volumetric Scattering & Filtering
+            if (ImGui::CollapsingHeader("Volumetric Scattering & Filtering", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Temporal Upsampling (TAA):");
+                ImGui::RadioButton("Off", &useTemporalUpsampling, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("Blend", &useTemporalUpsampling, 1);
+                ImGui::SameLine();
+                ImGui::RadioButton("TAA Reprojection", &useTemporalUpsampling, 2);
+
+                ImGui::Text("Bilateral Edge-Aware Blur:");
+                ImGui::RadioButton("None", &volumetricBlur, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("5-tap", &volumetricBlur, 1);
+                ImGui::SameLine();
+                ImGui::RadioButton("9-tap (Smooth)", &volumetricBlur, 2);
+
+                ImGui::Text("Volumetric Buffer Resolution:");
+                int oldResDiv = gVolumetricResDiv;
+                if (ImGui::RadioButton("1/1 (Full)", &gVolumetricResDiv, 1)) {
+                    if (gVolumetricResDiv != oldResDiv) createFBOs(giWindowViewPortWidth, giWindowViewPortHeight);
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("1/2 (Half)", &gVolumetricResDiv, 2)) {
+                    if (gVolumetricResDiv != oldResDiv) createFBOs(giWindowViewPortWidth, giWindowViewPortHeight);
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("1/4 (Quarter - Max FPS)", &gVolumetricResDiv, 4)) {
+                    if (gVolumetricResDiv != oldResDiv) createFBOs(giWindowViewPortWidth, giWindowViewPortHeight);
+                }
+
+                ImGui::Checkbox("Temporal Jitter Noise [N]", &useTemporalNoise);
+                ImGui::SliderFloat("TAA Max Contribution", &maxCurrentFrameContribution, 0.05f, 0.50f, "%.2f");
+
+                const char* shadowResNames[] = {"64x64", "128x128", "256x256 (Default)", "512x512 (Ultra HD)"};
+                const unsigned int shadowResVals[] = {64, 128, 256, 512};
+                if (ImGui::Combo("Cube Shadow Map Res", &gCubeShadowResIndex, shadowResNames, 4)) {
+                    rebuildCubeShadow(shadowResVals[gCubeShadowResIndex]);
+                    gShadowDirty = true;
+                }
+                ImGui::Checkbox("Shadow Map Dirty Caching", &gShadowCache);
+            }
+
+            // 3. Dynamic Light Settings
+            if (ImGui::CollapsingHeader("Point Light & Atmosphere", ImGuiTreeNodeFlags_DefaultOpen)) {
+                bool bMoveLight = (movingLight > 0.5f);
+                if (ImGui::Checkbox("Animate Light Movement [L]", &bMoveLight)) {
+                    movingLight = bMoveLight ? 1.0f : 0.0f;
+                    gShadowDirty = true;
+                }
+                ImGui::SliderFloat("Move Speed", &gMovingLightSpeed, 0.1f, 10.0f, "%.1f");
+                if (ImGui::SliderFloat3("Light Position", gLightPos, -10.0f, 10.0f, "%.2f") ||
+                    ImGui::SliderFloat("Light Radius", &gLightRadius, 1.0f, 25.0f, "%.1f")) {
+                    gShadowDirty = true;
+                }
+                ImGui::ColorEdit3("Light Color", gLightColorRGB);
+            }
+
+            // 4. Physical Camera Settings
+            if (ImGui::CollapsingHeader("Physical Camera & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+                Vector3 camPos;
+                gCamera.getPosition(camPos);
+                float camYaw = gCamera.getYaw() * 57.2957795f;
+                float camPitch = gCamera.getPitch() * 57.2957795f;
+                ImGui::Text("Position: (%.2f, %.2f, %.2f)", camPos.x, camPos.y, camPos.z);
+                ImGui::Text("Yaw: %.1f deg | Pitch: %.1f deg", camYaw, camPitch);
+                ImGui::Text("Velocity: (%.2f, %.2f, %.2f)", gCamera.velocity.x, gCamera.velocity.y, gCamera.velocity.z);
+
+                ImGui::SliderFloat("Base Move Speed", &gCamera.baseSpeed, 0.5f, 30.0f, "%.1f m/s");
+                ImGui::SliderFloat("Sprint Boost", &gCamera.sprintMultiplier, 1.0f, 5.0f, "%.1fx");
+                ImGui::SliderFloat("Acceleration", &gCamera.acceleration, 5.0f, 50.0f, "%.1f");
+                ImGui::SliderFloat("Friction Damping", &gCamera.friction, 1.0f, 20.0f, "%.1f");
+                ImGui::SliderFloat("Mouse Sensitivity", &gCamera.mouseSensitivity, 0.0005f, 0.01f, "%.4f");
+                ImGui::SliderFloat("Look Smoothing", &gCamera.rotationSmoothing, 5.0f, 40.0f, "%.1f");
+                ImGui::Checkbox("Invert Mouse Y", &gCamera.invertY);
+
+                if (ImGui::Button("Reset Camera to Origin")) {
+                    Vector3 startPos(-4.0f, 1.0f, 3.0f);
+                    gCamera.reset(startPos, -1.5707963f, 0.0f);
+                }
+            }
+
+            // 5. Help / Shortcuts
+            if (ImGui::CollapsingHeader("Controls & Shortcuts")) {
+                ImGui::BulletText("Left/Right Mouse Drag : Realistic Look Around");
+                ImGui::BulletText("Mouse Wheel            : Camera Speed adjustment");
+                ImGui::BulletText("WASD / ZQSD            : Physical Inertial Movement");
+                ImGui::BulletText("Space / C              : Move Up / Down");
+                ImGui::BulletText("Left Shift             : Sprint / Turbo Speed");
+                ImGui::BulletText("F11                    : Window <-> Fullscreen");
+                ImGui::BulletText("F1 / H                 : Hide / Show this ImGui Window");
+                ImGui::BulletText("T                      : Cycle Temporal Modes (Off/Blend/TAA)");
+                ImGui::BulletText("B                      : Cycle Blur Modes (None/5-tap/9-tap)");
+                ImGui::BulletText("N                      : Toggle Temporal Jitter Noise");
+                ImGui::BulletText("L                      : Toggle Animated Light");
+                ImGui::BulletText("ESC                    : Quit Application");
+            }
+        }
+        ImGui::End();
+    }
+
+    ImGui::Render();
+    ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+}
+
+void reshape(int w, int h) {
+    if (w <= 0) w = 1;
+    if (h <= 0) h = 1;
+
+    giWindowViewPortWidth = w;
+    giWindowViewPortHeight = h;
+    gfWindowViewPortWidth = float(w);
+    gfWindowViewPortHeight = float(h);
+
+    if (lpMainFBO != NULL) {
+        createFBOs(w, h);
+    }
+    ImGui_ImplGLUT_ReshapeFunc(w, h);
+    glViewport(0, 0, (GLsizei)w, (GLsizei)h);
+    gProjectionMatrix.setPerspective(90.0f, gfWindowViewPortWidth / gfWindowViewPortHeight, 0.1f, 100.0f);
+    disableVSync();
+}
+
+void renderScene() {
     Matrix4 mat;
-    
+
     // Shitty way to send opbject and matrix but anyway...
-    
+
 #if 1
     //
-    glColor3f(1.0f,1.0f, 1.0f);
+    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
-    glTranslatef(1.0,0.0,1.0);
+    glTranslatef(1.0, 0.0, 1.0);
     {
         Matrix4 matT;
-        matT.setTranslation(Vector3(1.0,0.0,1.0));
+        matT.setTranslation(Vector3(1.0, 0.0, 1.0));
         glUniformMatrix4fv(gpupSurface_objectMat, 1, false, matT.toFloatPtr());
     }
-    glutSolidSphere(1,20, 20);
+    glutSolidSphere(1, 20, 20);
     glPopMatrix();
-    
-    glColor3f(1.0f,1.0f, 1.0f);
+
+    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
-    glTranslatef(3.0,0.0,3.0);
+    glTranslatef(3.0, 0.0, 3.0);
     {
         Matrix4 matT;
-        matT.setTranslation(Vector3(3.0,0.0,3.0));
+        matT.setTranslation(Vector3(3.0, 0.0, 3.0));
         glUniformMatrix4fv(gpupSurface_objectMat, 1, false, matT.toFloatPtr());
     }
     glutSolidTeapot(1.0);
     glPopMatrix();
-    
-    glColor3f(1.0f,1.0f, 1.0f);
+
+    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
-    glTranslatef(6.0,0.0,5.0);
+    glTranslatef(6.0, 0.0, 5.0);
     {
         Matrix4 matT;
-        matT.setTranslation(Vector3(6.0,0.0,5.0));
+        matT.setTranslation(Vector3(6.0, 0.0, 5.0));
         glUniformMatrix4fv(gpupSurface_objectMat, 1, false, matT.toFloatPtr());
     }
     glutSolidTorus(0.5, 2.0, 20.0, 20.0);
     glPopMatrix();
 #endif
-    
+
 #if 1
-    glColor3f(1.0f,1.0f, 1.0f);
-    for(int i=0; i<16; ++i)
-    {
+    glColor3f(1.0f, 1.0f, 1.0f);
+    for (int i = 0; i < 16; ++i) {
         //
         glPushMatrix();
-        glTranslatef(-1.0 + float(i)*0.4,5.0,5.0);//
+        glTranslatef(-1.0 + float(i) * 0.4, 5.0, 5.0);  //
         glRotatef(90.0f, 1.0, 0.0, 0.0);
         {
             Matrix4 matT;
-            matT.setTranslation(Vector3(-1.0 + float(i)*0.4,5.0,5.0));
+            matT.setTranslation(Vector3(-1.0 + float(i) * 0.4, 5.0, 5.0));
             Matrix4 matR;
-            matR.setXRotation(90.0f*DEG2RAD);
+            matR.setXRotation(90.0f * DEG2RAD);
             mat = matT * matR;
             glUniformMatrix4fv(gpupSurface_objectMat, 1, false, mat.toFloatPtr());
         }
@@ -254,179 +579,192 @@ void renderScene()
         glPopMatrix();
     }
 #endif
-    
-    
-    glColor3f(0.9f,0.9f,0.9f);
+
+    glColor3f(0.9f, 0.9f, 0.9f);
     mat.identity();
     glUniformMatrix4fv(gpupSurface_objectMat, 1, false, mat.toFloatPtr());
     glBegin(GL_QUADS);
     {
         const float edgem = -100.0f;
-        const float edgep =  100.0f;
+        const float edgep = 100.0f;
         glNormal3f(0.0f, 1.0f, 0.0f);
-        glVertex3f(edgem,-2.0f,edgem);
-        glVertex3f(edgem,-2.0f,edgep);
-        glVertex3f(edgep,-2.0f,edgep);
-        glVertex3f(edgep,-2.0f,edgem);
+        glVertex3f(edgem, -2.0f, edgem);
+        glVertex3f(edgem, -2.0f, edgep);
+        glVertex3f(edgep, -2.0f, edgep);
+        glVertex3f(edgep, -2.0f, edgem);
     }
     glEnd();
 }
 
-void
-display ()
-{
+void display() {
     static float lfGlobalTime = 0;
-    // update clock
-    currentClock = clock();
-    gfElapsedTime = float(currentClock - lastClock) / CLOCKS_PER_SEC;
-    lastClock=currentClock;
-    lfGlobalTime+=gfElapsedTime;
+    static bool sFirstFrame = true;
+    if (sFirstFrame) {
+        disableVSync();
+        sFirstFrame = false;
+    }
+    // update clock with high precision chrono
+    auto now = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> delta = now - gLastTime;
+    gLastTime = now;
+    gfElapsedTime = (float)delta.count();
+    lfGlobalTime += gfElapsedTime;
 
-    float lfPitch = gbUp   ? -1.0f : 0.0f;
-    lfPitch = gbDown ?  1.0f : lfPitch;
-    float lfYaw = gbLeft   ?  1.0f : 0.0f;
-    lfYaw = gbRight ? -1.0f : lfYaw;
-    gCamera.update(gfElapsedTime, lfPitch, lfYaw);
-    
+    // Frametime history for ImGui graph
+    gFrameTimeHistory[gFrameTimeOffset] = (float)(delta.count() * 1000.0);
+    gFrameTimeOffset = (gFrameTimeOffset + 1) % 120;
+
+    // FPS calculation
+    gFrameCount++;
+    gAccumTime += delta.count();
+    if (gAccumTime >= 0.25) {
+        gCurrentFPS = (float)(gFrameCount / gAccumTime);
+        gCurrentFrameTimeMs = (float)((gAccumTime / gFrameCount) * 1000.0);
+        gFrameCount = 0;
+        gAccumTime = 0.0;
+
+        char title[128];
+        snprintf(title, sizeof(title), "Volumetric Dynamic Lights | FPS: %.1f (%.2f ms) | %dx%d | %s", gCurrentFPS,
+                 gCurrentFrameTimeMs, giWindowViewPortWidth, giWindowViewPortHeight,
+                 gIsFullscreen ? "Fullscreen" : "Windowed");
+        glutSetWindowTitle(title);
+    }
+
+    // Physical Camera update with momentum and smoothing
+    gCamera.update(gfElapsedTime);
+
     const float mainViewNearDepth = 0.1f;
     const float mainViewFarDepth = 100.0f;
     const float linearDepthProjectionA = mainViewFarDepth / (mainViewFarDepth - mainViewNearDepth);
-    const float linearDepthProjectionB = (-mainViewFarDepth * mainViewNearDepth) / (mainViewFarDepth - mainViewNearDepth);
-    
+    const float linearDepthProjectionB =
+        (-mainViewFarDepth * mainViewNearDepth) / (mainViewFarDepth - mainViewNearDepth);
+
     // Compute matrices
     Matrix4 lViewMatrix;
     gCamera.getViewMatrix(lViewMatrix);
-    gProjectionMatrix.setPerspective(90.0f, gfWindowViewPortWidth/gfWindowViewPortHeight, mainViewNearDepth, mainViewFarDepth);
+    gProjectionMatrix.setPerspective(90.0f, gfWindowViewPortWidth / gfWindowViewPortHeight, mainViewNearDepth,
+                                     mainViewFarDepth);
     Matrix4 lViewProjectionMatrix = gProjectionMatrix * lViewMatrix;
     Matrix4 invVP = lViewProjectionMatrix;
     invVP.inverse();
-    
-    Vector4 lightPosRad = Vector4(2.7f+ movingLight*3.0*sinf(lfGlobalTime*2.0f), 1.5f + 0*sinf(lfGlobalTime*2.0f), 3.0f, 7.0f);
-    Vector4 lightColor = Vector4(4.0f,2.0f,1.0f,0.0f) *0.7;
-    //Vector4 lightColor = Vector4(3.0f,4.0f,1.0f,0.0f) *1;
-    
-    //set matrix
-    glMatrixMode (GL_PROJECTION);
-    //glLoadMatrixf(gProjectionMatrix.toFloatPtr());
+
+    Vector4 lightPosRad = Vector4(gLightPos[0] + movingLight * 3.0f * sinf(lfGlobalTime * gMovingLightSpeed),
+                                  gLightPos[1], gLightPos[2], gLightRadius);
+    Vector4 lightColor = Vector4(gLightColorRGB[0], gLightColorRGB[1], gLightColorRGB[2], 0.0f);
+
+    // Vector4 lightColor = Vector4(3.0f,4.0f,1.0f,0.0f) *1;
+
+    // set matrix
+    glMatrixMode(GL_PROJECTION);
+    // glLoadMatrixf(gProjectionMatrix.toFloatPtr());
     glLoadIdentity();
-    glMatrixMode (GL_MODELVIEW);
-    //glLoadMatrixf(lViewMatrix.toFloatPtr());
+    glMatrixMode(GL_MODELVIEW);
+    // glLoadMatrixf(lViewMatrix.toFloatPtr());
     glLoadMatrixf(lViewProjectionMatrix.toFloatPtr());
-    
+
 #ifdef D_GPU_PERF
     GpuTimerQuery gpuTimerDownSample;
     GpuTimerQuery gpuTimerBlur;
     GpuTimerQuery gpuTimerComposite;
-#endif // D_GPU_PERF
-    
+#endif  // D_GPU_PERF
+
     Vector3 lCameraPosition;
     gCamera.getPosition(lCameraPosition);
-    
-    Vector4 halfResRtSizeAndInv(
-                gfWindowViewPortWidth*0.5f,
-                gfWindowViewPortHeight*0.5f,
-                1.0/(gfWindowViewPortWidth*0.5f),
-                1.0/(gfWindowViewPortHeight*0.5f)
-                );
-    
+
+    Vector4 halfResRtSizeAndInv(gfWindowViewPortWidth * 0.5f, gfWindowViewPortHeight * 0.5f,
+                                1.0 / (gfWindowViewPortWidth * 0.5f), 1.0 / (gfWindowViewPortHeight * 0.5f));
+
     //
     // MAIN SCENE into linear HDR buffer
     //
-    
+
     lpMainFBO->enableRenderToColorAndDepth(0);
     lpMainFBO->saveAndSetViewPort();
     glClearColor(0.15f, 0.15f, 0.15f, 0.0f);
     glClearDepth(1.0f);
-    glClear (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
     gpupSurface->bindGPUProgram();
     glUniform4fv(gpupSurface_lightPosRad, 1, lightPosRad.toFloatPtr());
     glUniform4fv(gpupSurface_lightColor, 1, lightColor.toFloatPtr());
-    
+
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
     glDisable(GL_CULL_FACE);
-    
+
     renderScene();
-    
+
     GPUProgram::unbindGPUProgram();
-    
+
     lpMainFBO->restoreViewPort();
     FrameBufferObject::disableRenderToColorDepth();
-    
-    
-    
-    
-    
-    
-    //
-    // GENERATE CUBE SHADOW MAP
-    //
-    Vector3 lightPos = Vector3(lightPosRad.x, lightPosRad.y, lightPosRad.z);
-    cubeShadow->setCenterPosition(lightPos);
-    cubeShadow->setClipPlanes(0.01f, lightPosRad.w);
-    cubeShadow->updateFrustums();
-    
+
     Vector2 cubeShadowProjParam;
     {
-        const float Near = 0.01;
-        const float Far =lightPosRad.w;
+        const float Near = 0.01f;
+        const float Far = lightPosRad.w;
         cubeShadowProjParam.y = Far / (Far - Near);
         cubeShadowProjParam.x = Near * cubeShadowProjParam.y;
     }
 
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClearDepth(1.0f);
-    cubeShadow->clearAllBuffers(true, true);
-    cubeShadow->enableRenderToColorAndDepth();
-    
-    glMatrixMode (GL_MODELVIEW);
-    glPushMatrix();
-    cubeShadow->saveAndSetProjectionMatrix();
-    gpupSurface->bindGPUProgram();
-    for(int f=0; f<6; f++)
-    {
-        CBO_Frustum cubeFace = CBO_Frustum(f);
-        
-        cubeShadow->saveAndSetViewPort(cubeFace);
-        Frustum& cubeFaceFrustum = cubeShadow->getFrustum(cubeFace);
-        glMatrixMode (GL_MODELVIEW);
-        glLoadMatrixf(cubeFaceFrustum.getModelViewMat());
-        
-        renderScene();
-        
-        cubeShadow->restoreViewPort();
+    bool updateShadow = true;
+    if (gShadowCache && !gShadowDirty && movingLight == 0.0f) {
+        updateShadow = false;
     }
-    GPUProgram::unbindGPUProgram();
-    cubeShadow->restoreProjectionMatrix();
-    glMatrixMode (GL_MODELVIEW);
-    glPopMatrix();
-    FrameBufferObject::disableRenderToColorDepth();
-    
-    
-    
-    
-    
+
+    if (updateShadow) {
+        Vector3 lightPos = Vector3(lightPosRad.x, lightPosRad.y, lightPosRad.z);
+        cubeShadow->setCenterPosition(lightPos);
+        cubeShadow->setClipPlanes(0.01f, lightPosRad.w);
+        cubeShadow->updateFrustums();
+
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClearDepth(1.0f);
+        cubeShadow->clearAllBuffers(true, true);
+        cubeShadow->enableRenderToColorAndDepth();
+
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        cubeShadow->saveAndSetProjectionMatrix();
+        gpupSurface->bindGPUProgram();
+        for (int f = 0; f < 6; f++) {
+            CBO_Frustum cubeFace = CBO_Frustum(f);
+
+            cubeShadow->saveAndSetViewPort(cubeFace);
+            Frustum& cubeFaceFrustum = cubeShadow->getFrustum(cubeFace);
+            glMatrixMode(GL_MODELVIEW);
+            glLoadMatrixf(cubeFaceFrustum.getModelViewMat());
+
+            renderScene();
+
+            cubeShadow->restoreViewPort();
+        }
+        GPUProgram::unbindGPUProgram();
+        cubeShadow->restoreProjectionMatrix();
+        glMatrixMode(GL_MODELVIEW);
+        glPopMatrix();
+        FrameBufferObject::disableRenderToColorDepth();
+        gShadowDirty = false;
+    }
+
     // Switch
-    if(useTemporalUpsampling>0)
-    {
-        currentVolumetricFboId = 1-currentVolumetricFboId;
+    if (useTemporalUpsampling > 0) {
+        currentVolumetricFboId = 1 - currentVolumetricFboId;
     }
     FrameBufferObject* curVolumetricFBO = lpVolumetricFBO[currentVolumetricFboId];
     FrameBufferObject* curVolumDepthFBO = lpHalfResDepthFBO[currentVolumetricFboId];
-    
-    
+
     //
     // DOWNSAMPLE DEPTH from full res to half resolution
     //
     {
         curVolumDepthFBO->enableRenderToColorAndDepth(0);
         curVolumDepthFBO->saveAndSetViewPort();
-        
+
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        //glClearColor(1.0f, 0.0f, 0.0f, 0.0f);
-        //glClear (GL_COLOR_BUFFER_BIT);
-        
+        // glClearColor(1.0f, 0.0f, 0.0f, 0.0f);
+        // glClear (GL_COLOR_BUFFER_BIT);
+
         // pack depth into RGBA as I have not succeeded using gl_Fragdpeht to ouput the min depth at half res
         glActiveTextureARB(GL_TEXTURE0);
         lpMainFBO->bindDepthTexture();
@@ -434,15 +772,15 @@ display ()
         gpupDepthDownSample->setTextureToUniform(gpupDepthDownSample_hiResDepthTex, 0);
         const float depthDownSampleOffsetX = 0.5f / float(lpMainFBO->getWidth());
         const float depthDownSampleOffsetY = 0.5f / float(lpMainFBO->getHeight());
-        Vector4 depthDownSampleOffsets = Vector4(depthDownSampleOffsetX,depthDownSampleOffsetY,-depthDownSampleOffsetX,-depthDownSampleOffsetY);
+        Vector4 depthDownSampleOffsets =
+            Vector4(depthDownSampleOffsetX, depthDownSampleOffsetY, -depthDownSampleOffsetX, -depthDownSampleOffsetY);
         glUniform4fv(gpupDepthDownSample_offsets, 1, depthDownSampleOffsets.toFloatPtr());
         renderScreenQuad();
-        
+
         curVolumDepthFBO->restoreViewPort();
         FrameBufferObject::disableRenderToColorDepth();
     }
-    
-    
+
     //
     // RENDER VOLUMETRIC BUFFER
     //
@@ -450,9 +788,8 @@ display ()
     curVolumetricFBO->saveAndSetViewPort();
     glClearColor(0.0f, 0.25f, 0.0f, 0.0f);
     glClearDepth(1.0f);
-    glClear (GL_COLOR_BUFFER_BIT);
-    
-    
+    glClear(GL_COLOR_BUFFER_BIT);
+
     glActiveTextureARB(GL_TEXTURE5);
     glBindTexture(GL_TEXTURE_2D, giRaymarchNoiseTexture);
     glActiveTextureARB(GL_TEXTURE4);
@@ -464,8 +801,8 @@ display ()
     glActiveTextureARB(GL_TEXTURE1);
     cubeShadow->bindVirtualDepthMap();
     glActiveTextureARB(GL_TEXTURE0);
-    lpMainFBO->bindDepthTexture(); // high res depth with linear filtering
-    
+    lpMainFBO->bindDepthTexture();  // high res depth with linear filtering
+
     gpupVolumetricPointLight->bindGPUProgram();
     gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_viewDepthTex, 0);
     gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_virtualShadowCubeMapTex, 1);
@@ -480,40 +817,33 @@ display ()
     glUniform4fv(gpupVolumetricPointLight_lightPosRad, 1, lightPosRad.toFloatPtr());
     glUniform4fv(gpupVolumetricPointLight_lightColor, 1, lightColor.toFloatPtr());
     glUniform2fv(gpupVolumetricPointLight_cubeShadowProjParam, 1, cubeShadowProjParam.toFloatPtr());
-    Vector4 noiseTexturesSize(gu2dNoiseTextureSize,gu3dNoiseTextureSize,0.0f,0.0f);
+    Vector4 noiseTexturesSize(gu2dNoiseTextureSize, gu3dNoiseTextureSize, 0.0f, 0.0f);
     glUniform4fv(gpupVolumetricPointLight_noiseTexturesSize, 1, noiseTexturesSize.toFloatPtr());
     unsigned int intNoiseOffsetX = rand01() * 128.0f * float(useTemporalNoise);
     unsigned int intNoiseOffsetY = rand01() * 128.0f * float(useTemporalNoise);
-    Vector2 noiseOffset = Vector2(intNoiseOffsetX,intNoiseOffsetY);
+    Vector2 noiseOffset = Vector2(intNoiseOffsetX, intNoiseOffsetY);
     glUniform2fv(gpupVolumetricPointLight_noiseOffset, 1, noiseOffset.toFloatPtr());
-    renderScreenQuad(); // fullscreen pass for a sphere light, TODO: change that!!!
+    renderScreenQuad();  // fullscreen pass for a sphere light, TODO: change that!!!
     GPUProgram::unbindGPUProgram();
     curVolumetricFBO->restoreViewPort();
     FrameBufferObject::disableRenderToColorDepth();
-    
-    
-    
-    
-    
-    
+
     //
     // Temporal upsampling  (extra pass to make it toggable, could be a shader permutation of course)
     //
-    if(useTemporalUpsampling>0)
-    {
-        int prevVolumetricFboId = 1-currentVolumetricFboId;
+    if (useTemporalUpsampling > 0) {
+        int prevVolumetricFboId = 1 - currentVolumetricFboId;
         FrameBufferObject* prevVolumetricFBO = lpVolumetricFBO[prevVolumetricFboId];
         FrameBufferObject* prevVolumDepthFBO = lpHalfResDepthFBO[prevVolumetricFboId];
-        
-        if(useTemporalUpsampling==1)
-        {
+
+        if (useTemporalUpsampling == 1) {
             //
             glActiveTextureARB(GL_TEXTURE0);
             prevVolumetricFBO->bindColorTexture(0);
-            
+
             gpupTemporalBlend->bindGPUProgram();
             gpupTemporalBlend->setTextureToUniform(gpupTemporalBlend_texVolumetricPrevFrame, 0);
-            
+
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             curVolumetricFBO->enableRenderToColorAndDepth(0);
@@ -522,9 +852,7 @@ display ()
             curVolumetricFBO->restoreViewPort();
             glDisable(GL_BLEND);
             FrameBufferObject::disableRenderToColorDepth();
-        }
-        else
-        {
+        } else {
             //
             glActiveTextureARB(GL_TEXTURE2);
             curVolumDepthFBO->bindColorTexture(0);
@@ -532,32 +860,33 @@ display ()
             prevVolumDepthFBO->bindColorTexture(0);
             glActiveTextureARB(GL_TEXTURE0);
             prevVolumetricFBO->bindColorTexture(0);
-            
+
             // Set filtering to nearest
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            
+
             gpupTemporalUpsample->bindGPUProgram();
             gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumetricPrevFrame, 0);
             gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumDepthPrevFrame, 1);
             gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumDepthCurrFrame, 2);
-            
+
             glUniformMatrix4fv(gpupTemporalUpsample_invVP, 1, false, invVP.toFloatPtr());
             glUniformMatrix4fv(gpupTemporalUpsample_prevInvVP, 1, false, gPrevInvVP.toFloatPtr());
-            
+
             glUniform3fv(gpupTemporalUpsample_viewPos, 1, lCameraPosition.toFloatPtr());
             glUniform3fv(gpupTemporalUpsample_prevViewPos, 1, gPrevViewPos.toFloatPtr());
-            
+
             glUniform2f(gpupTemporalUpsample_linearDepthParam, linearDepthProjectionA, linearDepthProjectionB);
             glUniformMatrix4fv(gpupTemporalUpsample_prevFrameVP, 1, false, gPrevVPMatrix.toFloatPtr());
-            
+
             // Compute the maximum contribution of the new frame
-            gfElapsedTime = gfElapsedTime;
             const float temporalUpSamplingBaseFrameTime = 1 / 30.0f;
-            //const float timeBasedMaxContribution = 0.3f;
-            const float timeBasedMaxContribution = max( maxCurrentFrameContribution * (max(0.001f,gfElapsedTime) / temporalUpSamplingBaseFrameTime), maxCurrentFrameContribution);
+            // const float timeBasedMaxContribution = 0.3f;
+            const float timeBasedMaxContribution = std::max(
+                maxCurrentFrameContribution * (std::max(0.001f, gfElapsedTime) / temporalUpSamplingBaseFrameTime),
+                maxCurrentFrameContribution);
             glUniform1f(gpupTemporalUpsample_timeBasedMaxContribution, timeBasedMaxContribution);
-            
+
             glEnable(GL_BLEND);
             glBlendFunc(GL_ONE, GL_SRC_ALPHA);
             curVolumetricFBO->enableRenderToColorAndDepth(0);
@@ -566,12 +895,11 @@ display ()
             curVolumetricFBO->restoreViewPort();
             FrameBufferObject::disableRenderToColorDepth();
             glDisable(GL_BLEND);
-            
+
             // Restore filtering
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            
-            
+
             glActiveTextureARB(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D, 0);
             glActiveTextureARB(GL_TEXTURE1);
@@ -580,14 +908,11 @@ display ()
             glBindTexture(GL_TEXTURE_2D, 0);
         }
     }
-    
-    
-    
+
     //
     // Bilateral blur
     //
-    if(volumetricBlur==1)
-    {
+    if (volumetricBlur == 1) {
         // Simple blend
         lpTempHalfResColorFBO->enableRenderToColorAndDepth(0);
         lpTempHalfResColorFBO->saveAndSetViewPort();
@@ -597,14 +922,14 @@ display ()
         curVolumetricFBO->bindColorTexture(0);
         gpupBilatDirBlur->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(1.0f/float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
+            Vector4 blurDirStep = Vector4(1.0f / float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
             glUniform4fv(gpupBilatDirBlur_blurDirStep, 1, blurDirStep.toFloatPtr());
             gpupBilatDirBlur->setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
         }
         renderScreenQuad();
         lpTempHalfResColorFBO->restoreViewPort();
         FrameBufferObject::disableRenderToColorDepth();
-        
+
         curVolumetricFBO->enableRenderToColorAndDepth(0);
         curVolumetricFBO->saveAndSetViewPort();
         glActiveTextureARB(GL_TEXTURE1);
@@ -613,15 +938,13 @@ display ()
         lpTempHalfResColorFBO->bindColorTexture(0);
         gpupBilatDirBlur->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(0.0f, 1.0f/float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
+            Vector4 blurDirStep = Vector4(0.0f, 1.0f / float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
             glUniform4fv(gpupBilatDirBlur_blurDirStep, 1, blurDirStep.toFloatPtr());
             gpupBilatDirBlur->setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
         }
         renderScreenQuad();
         curVolumetricFBO->restoreViewPort();
-    }
-    else if (volumetricBlur==2)
-    {
+    } else if (volumetricBlur == 2) {
         // Temporal
         lpTempHalfResColorFBO->enableRenderToColorAndDepth(0);
         lpTempHalfResColorFBO->saveAndSetViewPort();
@@ -631,7 +954,7 @@ display ()
         curVolumetricFBO->bindColorTexture(0);
         gpupBilatDirBlur2->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(1.0f/float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
+            Vector4 blurDirStep = Vector4(1.0f / float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
             glUniform4fv(gpupBilatDirBlur2_blurDirStep, 1, blurDirStep.toFloatPtr());
             gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
             gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
@@ -639,7 +962,7 @@ display ()
         renderScreenQuad();
         lpTempHalfResColorFBO->restoreViewPort();
         FrameBufferObject::disableRenderToColorDepth();
-        
+
         curVolumetricFBO->enableRenderToColorAndDepth(0);
         curVolumetricFBO->saveAndSetViewPort();
         glActiveTextureARB(GL_TEXTURE1);
@@ -648,7 +971,7 @@ display ()
         lpTempHalfResColorFBO->bindColorTexture(0);
         gpupBilatDirBlur2->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(0.0f, 1.0f/float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
+            Vector4 blurDirStep = Vector4(0.0f, 1.0f / float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
             glUniform4fv(gpupBilatDirBlur2_blurDirStep, 1, blurDirStep.toFloatPtr());
             gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
             gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
@@ -656,12 +979,12 @@ display ()
         renderScreenQuad();
         curVolumetricFBO->restoreViewPort();
     }
-    
+
     FrameBufferObject::disableRenderToColorDepth();
-    
+
     glDepthMask(GL_FALSE);
     glDepthFunc(GL_ALWAYS);
-    
+
     //
     // COMPOSITE TO BACK BUFFER
     //
@@ -681,16 +1004,15 @@ display ()
     {
         const float upsampleOffsetX = 1.0f / float(curVolumetricFBO->getWidth());
         const float upsampleOffsetY = 1.0f / float(curVolumetricFBO->getHeight());
-        Vector4 upsampleOffsets = Vector4(upsampleOffsetX,upsampleOffsetY,-upsampleOffsetX,-upsampleOffsetY);
+        Vector4 upsampleOffsets = Vector4(upsampleOffsetX, upsampleOffsetY, -upsampleOffsetX, -upsampleOffsetY);
         glUniform4fv(gpupComposite_upsampleOffsets, 1, upsampleOffsets.toFloatPtr());
     }
     glUniform4fv(gpupComposite_rtResolutionAndInv, 1, halfResRtSizeAndInv.toFloatPtr());
     renderScreenQuad();
-    //glActiveTextureARB(GL_TEXTURE1);
-    //glDisable(GL_TEXTURE_2D);
+    // glActiveTextureARB(GL_TEXTURE1);
+    // glDisable(GL_TEXTURE_2D);
     GPUProgram::unbindGPUProgram();
-    
-    
+
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
 
@@ -710,196 +1032,245 @@ display ()
     renderScreenQuad();
     glPopAttrib();
 #endif
-    
-    
+
     GLenum lGlError = glGetError();
-    if(lGlError!=GL_NO_ERROR)
-    {
+    if (lGlError != GL_NO_ERROR) {
         printf("OpenGL error %d.\n", lGlError);
     }
-    
+
 #ifdef D_GPU_PERF
     glFinish();
-#endif // D_GPU_PERF
-    glFinish();
-    
+#endif  // D_GPU_PERF
+
+    // Render on-screen HUD (FPS, ms, VSync status, active modes)
+    renderHUD(gCurrentFPS, gCurrentFrameTimeMs, giWindowViewPortWidth, giWindowViewPortHeight, useTemporalUpsampling,
+              volumetricBlur, useTemporalNoise, movingLight);
+
+    // Render ImGui Interface
+    renderImGui();
 
     glFlush();
-    //    glSwapAPPLE();
     glutSwapBuffers();
-    glutPostRedisplay ();
-    
-    //if(useTemporalNoise) // test reprojection
+
+    if (gBenchFrames > 0) {
+        static int warmup = 30;
+        if (warmup > 0) {
+            warmup--;
+        } else {
+            gBenchFrameTimes.push_back(delta.count() * 1000.0);
+            if ((int)gBenchFrameTimes.size() >= gBenchFrames) {
+                double totalMs = 0.0;
+                double minMs = 1e9;
+                double maxMs = 0.0;
+                for (double t : gBenchFrameTimes) {
+                    totalMs += t;
+                    if (t < minMs) minMs = t;
+                    if (t > maxMs) maxMs = t;
+                }
+                double avgMs = totalMs / double(gBenchFrameTimes.size());
+                double avgFps = 1000.0 / avgMs;
+                printf(
+                    "[BENCHMARK_RESULT] frames=%d res=%dx%d res_div=%d shadow_cache=%d avg_fps=%.2f avg_ms=%.2f "
+                    "min_ms=%.2f max_ms=%.2f\n",
+                    gBenchFrames, giWindowViewPortWidth, giWindowViewPortHeight, gVolumetricResDiv, (int)gShadowCache,
+                    avgFps, avgMs, minMs, maxMs);
+                fflush(stdout);
+                releaseData();
+                exit(0);
+            }
+        }
+    }
+
+    glutPostRedisplay();
+
+    // if(useTemporalNoise) // test reprojection
     {
         gPrevVPMatrix = lViewProjectionMatrix;
         gPrevInvVP = invVP;
         gPrevViewPos = lCameraPosition;
     }
-    
-    int i=0;
-    i=i;
 }
 
-
-
-
-
-
-
-void keyboardSpecial(int key, int x, int y)
-{
-    switch (key)
-    {
-    case GLUT_KEY_UP:
-        gbUp = true;
-        break;
-    case GLUT_KEY_DOWN:
-        gbDown = true;
-        break;
-    case GLUT_KEY_LEFT:
-        gbLeft = true;
-        break;
-    case GLUT_KEY_RIGHT:
-        gbRight = true;
-        break;
-    default:
-        break;
+void mouseMotion(int x, int y) {
+    ImGui_ImplGLUT_MotionFunc(x, y);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!io.WantCaptureMouse) {
+        gCamera.onMouseMove(x, y);
     }
 }
 
-void keyboardSpecialUp(int key, int x, int y)
-{
-    switch (key)
-    {
-    case GLUT_KEY_UP:
-        gbUp = false;
-        break;
-    case GLUT_KEY_DOWN:
-        gbDown = false;
-        break;
-    case GLUT_KEY_LEFT:
-        gbLeft = false;
-        break;
-    case GLUT_KEY_RIGHT:
-        gbRight = false;
-        break;
-    default:
-        break;
+void mousePassiveMotion(int x, int y) {
+    ImGui_ImplGLUT_MotionFunc(x, y);
+}
+
+void mouseButton(int button, int state, int x, int y) {
+    ImGui_ImplGLUT_MouseFunc(button, state, x, y);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!io.WantCaptureMouse) {
+        gCamera.onMouseButton(button, state, x, y);
+    } else if (state == GLUT_UP) {
+        gCamera.isDragging = false;
     }
 }
 
-void keyboardDown(unsigned char key, int x, int y)
-{
-    switch (key)
-    {
-    case 'z':
-    case 'w':
-        gCamera.setForward(true);
-        break;
-    case 'q':
-    case 'a':
-        gCamera.setLeft(true);
-        break;
-    case 's':
-        gCamera.setBackward(true);
-        break;
-    case 'd':
-        gCamera.setRight(true);
-        break;
-    case ' ':
-        gCamera.setUp(true);
-        break;
-    case 'c':
-        gCamera.setDown(true);
-        break;
-
-    case 't':
-        useTemporalUpsampling++;
-        if (useTemporalUpsampling>2)
-        {
-            useTemporalUpsampling = 0;
-        }
-        break;
-    case 'n':
-        useTemporalNoise = !useTemporalNoise;
-        break;
-    case 'l':
-        movingLight = 1.0f - movingLight;
-        break;
-    case '-':
-        maxCurrentFrameContribution += 0.05f;
-        maxCurrentFrameContribution = min(maxCurrentFrameContribution,0.5f);
-        break;
-    case '+':
-        maxCurrentFrameContribution -= 0.05f;
-        maxCurrentFrameContribution = max(maxCurrentFrameContribution, 0.05f);
-        break;
-
-
-        /*case 'b':
-            useBilateralUpsampling = !useBilateralUpsampling;
-            break;*/
-
-    case 'b':
-        volumetricBlur++;
-        if (volumetricBlur>2)
-        {
-            volumetricBlur = 0;
-        }
-        break;
-
-
-    default:
-        break;
+void mouseWheel(int button, int dir, int x, int y) {
+    ImGui_ImplGLUT_MouseWheelFunc(button, dir, x, y);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!io.WantCaptureMouse) {
+        gCamera.onMouseWheel(dir);
     }
 }
 
-void keyboardUp(unsigned char key, int x, int y)
-{
-    switch (key)
-    {
-    case 'z':
-    case 'w':
-        gCamera.setForward(false);
-        break;
-    case 'q':
-    case 'a':
-        gCamera.setLeft(false);
-        break;
-    case 's':
-        gCamera.setBackward(false);
-        break;
-    case 'd':
-        gCamera.setRight(false);
-        break;
-    case ' ':
-        gCamera.setUp(false);
-        break;
-    case 'c':
-        gCamera.setDown(false);
-        break;
-
-    case 27:    // escap key
-        releaseData();
-        exit(0);
-        break;
-
-    default:
-        break;
+void keyboardSpecial(int key, int x, int y) {
+    ImGui_ImplGLUT_SpecialFunc(key, x, y);
+    if (key == GLUT_KEY_F11) {
+        toggleFullscreen();
+        return;
     }
-
+    if (key == GLUT_KEY_F1) {
+        gShowUI = !gShowUI;
+        return;
+    }
+    if (glutGetModifiers() & GLUT_ACTIVE_SHIFT) {
+        gCamera.setSprint(true);
+    }
+    switch (key) {
+        case GLUT_KEY_UP:
+            gCamera.setForward(true);
+            break;
+        case GLUT_KEY_DOWN:
+            gCamera.setBackward(true);
+            break;
+        case GLUT_KEY_LEFT:
+            gCamera.setLeft(true);
+            break;
+        case GLUT_KEY_RIGHT:
+            gCamera.setRight(true);
+            break;
+    }
 }
 
+void keyboardSpecialUp(int key, int x, int y) {
+    ImGui_ImplGLUT_SpecialUpFunc(key, x, y);
+    if (!(glutGetModifiers() & GLUT_ACTIVE_SHIFT)) {
+        gCamera.setSprint(false);
+    }
+    switch (key) {
+        case GLUT_KEY_UP:
+            gCamera.setForward(false);
+            break;
+        case GLUT_KEY_DOWN:
+            gCamera.setBackward(false);
+            break;
+        case GLUT_KEY_LEFT:
+            gCamera.setLeft(false);
+            break;
+        case GLUT_KEY_RIGHT:
+            gCamera.setRight(false);
+            break;
+    }
+}
 
+void keyboardDown(unsigned char key, int x, int y) {
+    ImGui_ImplGLUT_KeyboardFunc(key, x, y);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.WantCaptureKeyboard) return;
 
+    switch (key) {
+        case 27:  // ESC
+            releaseData();
+            exit(0);
+            break;
+        case 'z':
+        case 'w':
+        case 'Z':
+        case 'W':
+            gCamera.setForward(true);
+            break;
+        case 's':
+        case 'S':
+            gCamera.setBackward(true);
+            break;
+        case 'q':
+        case 'a':
+        case 'Q':
+        case 'A':
+            gCamera.setLeft(true);
+            break;
+        case 'd':
+        case 'D':
+            gCamera.setRight(true);
+            break;
+        case ' ':
+            gCamera.setUp(true);
+            break;
+        case 'c':
+        case 'C':
+            gCamera.setDown(true);
+            break;
+        case 't':
+        case 'T':
+            useTemporalUpsampling = (useTemporalUpsampling + 1) % 3;
+            break;
+        case 'b':
+        case 'B':
+            volumetricBlur = (volumetricBlur + 1) % 3;
+            break;
+        case 'n':
+        case 'N':
+            useTemporalNoise = !useTemporalNoise;
+            break;
+        case 'l':
+        case 'L':
+            movingLight = (movingLight > 0.5f) ? 0.0f : 1.0f;
+            break;
+        case 'h':
+        case 'H':
+            gShowUI = !gShowUI;
+            break;
+        case '-':
+            maxCurrentFrameContribution = std::min(0.5f, maxCurrentFrameContribution + 0.05f);
+            break;
+        case '+':
+            maxCurrentFrameContribution = std::max(0.05f, maxCurrentFrameContribution - 0.05f);
+            break;
+    }
+}
 
+void keyboardUp(unsigned char key, int x, int y) {
+    ImGui_ImplGLUT_KeyboardUpFunc(key, x, y);
+    switch (key) {
+        case 'z':
+        case 'w':
+        case 'Z':
+        case 'W':
+            gCamera.setForward(false);
+            break;
+        case 's':
+        case 'S':
+            gCamera.setBackward(false);
+            break;
+        case 'q':
+        case 'a':
+        case 'Q':
+        case 'A':
+            gCamera.setLeft(false);
+            break;
+        case 'd':
+        case 'D':
+            gCamera.setRight(false);
+            break;
+        case ' ':
+            gCamera.setUp(false);
+            break;
+        case 'c':
+        case 'C':
+            gCamera.setDown(false);
+            break;
+    }
+}
 
-
-
-
-void
-releaseData()
-{
+void releaseData() {
     glDeleteTextures(1, &giRenderedTexture);
     glDeleteTextures(1, &giRedTexture);
     glDeleteTextures(1, &giDensityNoiseTexture);
@@ -912,62 +1283,45 @@ releaseData()
     delete cubeShadow;
 }
 
-void
-initializeOpenGL()
-{
+void initializeOpenGL() {
     glClearColor(0, 0, 0, 0);
     glClearDepth(1.0);
     glEnable(GL_CULL_FACE);
     glFrontFace(GL_CCW);
     glEnable(GL_DEPTH_TEST);
-    
-    
+
     glClientActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &giRenderedTexture);
     glBindTexture(GL_TEXTURE_2D, giRenderedTexture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    GLubyte* gTexture = (GLubyte*) malloc(8*8*sizeof(GLubyte)*3);
-    for (int s=0; s<8; s++)
-    {
-        for (int t=0; t<8; t++)
-        {
-            int addr = t*8+s;
-            addr*=3;
-            if(s%2)
-            {
-                gTexture[addr  ]=255*(t%5);
-                gTexture[addr+1]=255*(t%5);//
-                gTexture[addr+2]=255*(t%5);
-            }
-            else
-            {
-                gTexture[addr  ]=155*(1-t%2)+100;
-                gTexture[addr+1]=155*(1-t%2)+100;
-                gTexture[addr+2]=155*(1-t%2)+100;
+    std::vector<GLubyte> gTexture(8 * 8 * 3);
+    for (int s = 0; s < 8; s++) {
+        for (int t = 0; t < 8; t++) {
+            int addr = (t * 8 + s) * 3;
+            if (s % 2) {
+                gTexture[addr] = 255 * (t % 5);
+                gTexture[addr + 1] = 255 * (t % 5);
+                gTexture[addr + 2] = 255 * (t % 5);
+            } else {
+                gTexture[addr] = 155 * (1 - t % 2) + 100;
+                gTexture[addr + 1] = 155 * (1 - t % 2) + 100;
+                gTexture[addr + 2] = 155 * (1 - t % 2) + 100;
             }
         }
     }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 8, 8, 0, GL_RGB, GL_UNSIGNED_BYTE, gTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 8, 8, 0, GL_RGB, GL_UNSIGNED_BYTE, gTexture.data());
     glBindTexture(GL_TEXTURE_2D, 0);
-    
-    
+
     glGenTextures(1, &giRedTexture);
     glBindTexture(GL_TEXTURE_2D, giRedTexture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    gTexture[0] = 0;
-    gTexture[1] = 255;
-    gTexture[2] = 0;
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, gTexture);
+    std::vector<GLubyte> gRedTexture(3, 0);
+    gRedTexture[1] = 255;
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, gRedTexture.data());
     glBindTexture(GL_TEXTURE_2D, 0);
-    free(gTexture);
-    
-    
-    
-    
-    
-    
+
     glClientActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &giDensityNoiseTexture);
     glBindTexture(GL_TEXTURE_3D, giDensityNoiseTexture);
@@ -977,29 +1331,21 @@ initializeOpenGL()
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
     gu3dNoiseTextureSize = 16;
-    GLubyte* densityNoiseTexture = (GLubyte*) malloc(gu3dNoiseTextureSize*gu3dNoiseTextureSize*gu3dNoiseTextureSize*sizeof(GLubyte));
-    for (int s=0; s<gu3dNoiseTextureSize; s++)
-    {
-        for (int t=0; t<gu3dNoiseTextureSize; t++)
-        {
-            for (int r=0; r<gu3dNoiseTextureSize; r++)
-            {
-                int addr = r*gu3dNoiseTextureSize*gu3dNoiseTextureSize + t*gu3dNoiseTextureSize + s;
-                float noise = rand01()*0.9 + 0.1;
-                float ubNoise = GLubyte(noise*255.f);
-                densityNoiseTexture[addr  ]=ubNoise;
+    std::vector<GLubyte> densityNoiseTexture(gu3dNoiseTextureSize * gu3dNoiseTextureSize * gu3dNoiseTextureSize);
+    for (unsigned int s = 0; s < gu3dNoiseTextureSize; s++) {
+        for (unsigned int t = 0; t < gu3dNoiseTextureSize; t++) {
+            for (unsigned int r = 0; r < gu3dNoiseTextureSize; r++) {
+                int addr = r * gu3dNoiseTextureSize * gu3dNoiseTextureSize + t * gu3dNoiseTextureSize + s;
+                float noise = rand01() * 0.9f + 0.1f;
+                GLubyte ubNoise = GLubyte(noise * 255.0f);
+                densityNoiseTexture[addr] = ubNoise;
             }
         }
     }
-    glTexImage3D(GL_TEXTURE_3D, 0, GL_LUMINANCE8, gu3dNoiseTextureSize, gu3dNoiseTextureSize, gu3dNoiseTextureSize
-                 , 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, densityNoiseTexture);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_LUMINANCE8, gu3dNoiseTextureSize, gu3dNoiseTextureSize, gu3dNoiseTextureSize, 0,
+                 GL_LUMINANCE, GL_UNSIGNED_BYTE, densityNoiseTexture.data());
     glBindTexture(GL_TEXTURE_3D, 0);
-    free(densityNoiseTexture);
 
-    
-    
-    
-    
     glClientActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &giRaymarchNoiseTexture);
     glBindTexture(GL_TEXTURE_2D, giRaymarchNoiseTexture);
@@ -1007,58 +1353,51 @@ initializeOpenGL()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    gu2dNoiseTextureSize = 8; // bilateral blur, 1 center tap and 4 on each side
-    GLubyte* gRayMarchNoiseTex = (GLubyte*) malloc(gu2dNoiseTextureSize*gu2dNoiseTextureSize*sizeof(GLubyte));
-    for (int s=0; s<gu2dNoiseTextureSize; s++)
-    {
-        for (int t=0; t<gu2dNoiseTextureSize; t++)
-        {
-            int addr = t*gu2dNoiseTextureSize+s;
+    gu2dNoiseTextureSize = 8;
+    std::vector<GLubyte> gRayMarchNoiseTex(gu2dNoiseTextureSize * gu2dNoiseTextureSize);
+    for (unsigned int s = 0; s < gu2dNoiseTextureSize; s++) {
+        for (unsigned int t = 0; t < gu2dNoiseTextureSize; t++) {
+            int addr = t * gu2dNoiseTextureSize + s;
             float noise = rand01();
-            float ubNoise = GLubyte(noise*255.0f);
-            gRayMarchNoiseTex[addr]=ubNoise;
+            GLubyte ubNoise = GLubyte(noise * 255.0f);
+            gRayMarchNoiseTex[addr] = ubNoise;
         }
     }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8, gu2dNoiseTextureSize, gu2dNoiseTextureSize, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, gRayMarchNoiseTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8, gu2dNoiseTextureSize, gu2dNoiseTextureSize, 0, GL_LUMINANCE,
+                 GL_UNSIGNED_BYTE, gRayMarchNoiseTex.data());
     glBindTexture(GL_TEXTURE_2D, 0);
-    free(gRayMarchNoiseTex);
-    
+
     // Add
     std::vector<std::string> glslIncludedHeaders;
     glslIncludedHeaders.push_back(std::string("./Resources/Shaders/defines.glsl"));
     glslIncludedHeaders.push_back(std::string("./Resources/Shaders/depthFunc.glsl"));
-    
+
     std::vector<std::string> glslDefines;
-    if(depthAsRGBA)
-        glslDefines.push_back(std::string("D_DEPTH_PACKED_AS_RGBA"));
-    
-    
+    if (depthAsRGBA) glslDefines.push_back(std::string("D_DEPTH_PACKED_AS_RGBA"));
+
     GPUProgramManager& gpupMan = GPUProgramManager::getInstance();
     gpupMan.setIncludedHeaderFiles(glslIncludedHeaders);
     gpupMan.setDefines(glslDefines);
-    
-    if(!gpupMan.loadGPUProgramFromDisk("Shader1", "./Resources/Shaders/Shader.vp", "./Resources/Shaders/Shader.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("Shader1", "./Resources/Shaders/Shader.vp", "./Resources/Shaders/Shader.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupSurface = GPUProgramManager::getInstance().getGPUProgram("Shader1");
         gpupSurface_lightPosRad = gpupSurface->getUniformLocation("lightPosRad");
         gpupSurface_lightColor = gpupSurface->getUniformLocation("lightColor");
         gpupSurface_objectMat = gpupSurface->getUniformLocation("objectMat");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("VolPL", "./Resources/Shaders/VolumetricPointLight.vp", "./Resources/Shaders/VolumetricPointLight.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("VolPL", "./Resources/Shaders/VolumetricPointLight.vp",
+                                        "./Resources/Shaders/VolumetricPointLight.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupVolumetricPointLight = GPUProgramManager::getInstance().getGPUProgram("VolPL");
         gpupVolumetricPointLight_viewDepthTex = gpupVolumetricPointLight->getUniformLocation("viewDepthTex");
-        gpupVolumetricPointLight_shadowCubeMapIndirectionTex = gpupVolumetricPointLight->getUniformLocation("shadowCubeMapIndirectionTex");
-        gpupVolumetricPointLight_virtualShadowCubeMapTex = gpupVolumetricPointLight->getUniformLocation("virtualShadowCubeMapTex");
+        gpupVolumetricPointLight_shadowCubeMapIndirectionTex =
+            gpupVolumetricPointLight->getUniformLocation("shadowCubeMapIndirectionTex");
+        gpupVolumetricPointLight_virtualShadowCubeMapTex =
+            gpupVolumetricPointLight->getUniformLocation("virtualShadowCubeMapTex");
         gpupVolumetricPointLight_halfDepthTex = gpupVolumetricPointLight->getUniformLocation("halfDepthTex");
         gpupVolumetricPointLight_noise3dTex = gpupVolumetricPointLight->getUniformLocation("noise3dTex");
         gpupVolumetricPointLight_noise2dTex = gpupVolumetricPointLight->getUniformLocation("noise2dTex");
@@ -1067,18 +1406,18 @@ initializeOpenGL()
         gpupVolumetricPointLight_linearDepthParam = gpupVolumetricPointLight->getUniformLocation("linearDepthParam");
         gpupVolumetricPointLight_lightPosRad = gpupVolumetricPointLight->getUniformLocation("lightPosRad");
         gpupVolumetricPointLight_lightColor = gpupVolumetricPointLight->getUniformLocation("lightColor");
-        gpupVolumetricPointLight_cubeShadowProjParam = gpupVolumetricPointLight->getUniformLocation("cubeShadowProjParam");
+        gpupVolumetricPointLight_cubeShadowProjParam =
+            gpupVolumetricPointLight->getUniformLocation("cubeShadowProjParam");
         gpupVolumetricPointLight_noiseTexturesSize = gpupVolumetricPointLight->getUniformLocation("noiseTexturesSize");
         gpupVolumetricPointLight_noiseOffset = gpupVolumetricPointLight->getUniformLocation("noiseOffset");
-        gpupVolumetricPointLight_rtResolutionAndInv = gpupVolumetricPointLight->getUniformLocation("rtResolutionAndInv");
+        gpupVolumetricPointLight_rtResolutionAndInv =
+            gpupVolumetricPointLight->getUniformLocation("rtResolutionAndInv");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("Comp", "./Resources/Shaders/composite.vp", "./Resources/Shaders/composite.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("Comp", "./Resources/Shaders/composite.vp",
+                                        "./Resources/Shaders/composite.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupComposite = GPUProgramManager::getInstance().getGPUProgram("Comp");
         gpupComposite_hdrLinTex = gpupComposite->getUniformLocation("hdrLinTex");
         gpupComposite_hdrVolTex = gpupComposite->getUniformLocation("hdrVolTex");
@@ -1087,190 +1426,174 @@ initializeOpenGL()
         gpupComposite_upsampleOffsets = gpupComposite->getUniformLocation("upsampleOffsets");
         gpupComposite_rtResolutionAndInv = gpupComposite->getUniformLocation("rtResolutionAndInv");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("dds", "./Resources/Shaders/depthDownSample.vp", "./Resources/Shaders/depthDownSample.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("dds", "./Resources/Shaders/depthDownSample.vp",
+                                        "./Resources/Shaders/depthDownSample.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupDepthDownSample = GPUProgramManager::getInstance().getGPUProgram("dds");
         gpupDepthDownSample_hiResDepthTex = gpupDepthDownSample->getUniformLocation("hiResDepthTex");
         gpupDepthDownSample_offsets = gpupDepthDownSample->getUniformLocation("offsets");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("bdb", "./Resources/Shaders/bilatDirBlur.vp", "./Resources/Shaders/bilatDirBlur.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("bdb", "./Resources/Shaders/bilatDirBlur.vp",
+                                        "./Resources/Shaders/bilatDirBlur.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupBilatDirBlur = GPUProgramManager::getInstance().getGPUProgram("bdb");
         gpupBilatDirBlur_blurDirStep = gpupBilatDirBlur->getUniformLocation("blurDirStep");
         gpupBilatDirBlur_textureSrc = gpupBilatDirBlur->getUniformLocation("textureSrc");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("bdb2", "./Resources/Shaders/bilatDirBlur2.vp", "./Resources/Shaders/bilatDirBlur2.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("bdb2", "./Resources/Shaders/bilatDirBlur2.vp",
+                                        "./Resources/Shaders/bilatDirBlur2.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupBilatDirBlur2 = GPUProgramManager::getInstance().getGPUProgram("bdb2");
         gpupBilatDirBlur2_blurDirStep = gpupBilatDirBlur2->getUniformLocation("blurDirStep");
         gpupBilatDirBlur2_textureSrc = gpupBilatDirBlur2->getUniformLocation("textureSrc");
         gpupBilatDirBlur2_textureDepth = gpupBilatDirBlur2->getUniformLocation("textureDepth");
     }
-    
-    if(!gpupMan.loadGPUProgramFromDisk("tempBlnd", "./Resources/Shaders/temporalBlend.vp", "./Resources/Shaders/temporalBlend.fp"))
-    {
+
+    if (!gpupMan.loadGPUProgramFromDisk("tempBlnd", "./Resources/Shaders/temporalBlend.vp",
+                                        "./Resources/Shaders/temporalBlend.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupTemporalBlend = GPUProgramManager::getInstance().getGPUProgram("tempBlnd");
         gpupTemporalBlend_texVolumetricPrevFrame = gpupTemporalBlend->getUniformLocation("texVolumetricPrevFrame");
     }
-    if(!gpupMan.loadGPUProgramFromDisk("tempUps", "./Resources/Shaders/temporalUpsampling.vp", "./Resources/Shaders/temporalUpsampling.fp"))
-    {
+    if (!gpupMan.loadGPUProgramFromDisk("tempUps", "./Resources/Shaders/temporalUpsampling.vp",
+                                        "./Resources/Shaders/temporalUpsampling.fp")) {
         printf("Gpu program not found!");
-    }
-    else
-    {
+    } else {
         gpupTemporalUpsample = GPUProgramManager::getInstance().getGPUProgram("tempUps");
-        gpupTemporalUpsample_texVolumetricPrevFrame = gpupTemporalUpsample->getUniformLocation("texVolumetricPrevFrame");
-        gpupTemporalUpsample_texVolumDepthPrevFrame = gpupTemporalUpsample->getUniformLocation("texVolumDepthPrevFrame");
-        gpupTemporalUpsample_texVolumDepthCurrFrame = gpupTemporalUpsample->getUniformLocation("texVolumDepthCurrFrame");
-        
+        gpupTemporalUpsample_texVolumetricPrevFrame =
+            gpupTemporalUpsample->getUniformLocation("texVolumetricPrevFrame");
+        gpupTemporalUpsample_texVolumDepthPrevFrame =
+            gpupTemporalUpsample->getUniformLocation("texVolumDepthPrevFrame");
+        gpupTemporalUpsample_texVolumDepthCurrFrame =
+            gpupTemporalUpsample->getUniformLocation("texVolumDepthCurrFrame");
+
         gpupTemporalUpsample_viewPos = gpupTemporalUpsample->getUniformLocation("viewPos");
         gpupTemporalUpsample_prevViewPos = gpupTemporalUpsample->getUniformLocation("prevViewPos");
         gpupTemporalUpsample_linearDepthParam = gpupTemporalUpsample->getUniformLocation("linearDepthParam");
         gpupTemporalUpsample_invVP = gpupTemporalUpsample->getUniformLocation("invVP");
         gpupTemporalUpsample_prevInvVP = gpupTemporalUpsample->getUniformLocation("prevInvVP");
         gpupTemporalUpsample_prevFrameVP = gpupTemporalUpsample->getUniformLocation("prevFrameVP");
-        
-        gpupTemporalUpsample_timeBasedMaxContribution = gpupTemporalUpsample->getUniformLocation("timeBasedMaxContribution");
+
+        gpupTemporalUpsample_timeBasedMaxContribution =
+            gpupTemporalUpsample->getUniformLocation("timeBasedMaxContribution");
     }
-    
-    
-    
-    
-    const unsigned int colorBufferInternalFormat = GL_RGBA16F_ARB;
-    const unsigned int colorBufferInternalFormat32F = GL_RGBA16F_ARB;
-    const unsigned int colorBufferInternalFormatRGBA8 = GL_RGBA8;
-    const unsigned int colorBufferSWRAP = GL_CLAMP_TO_EDGE;
-    const unsigned int colorBufferTWRAP = GL_CLAMP_TO_EDGE;
-    const unsigned int colorBufferFilterLinear = GL_LINEAR;
-    const unsigned int colorBufferFilterNearest = GL_NEAREST;
-    
-    const unsigned int halfResDepthFormat = depthAsRGBA ? colorBufferInternalFormatRGBA8 : colorBufferInternalFormat32F;
-    
-    lpMainFBO = new FrameBufferObject(giWindowViewPortWidth, giWindowViewPortHeight,
-                                      1,
-                                      &colorBufferInternalFormat,
-                                      &colorBufferSWRAP,
-                                      &colorBufferTWRAP,
-                                      &colorBufferFilterNearest,
-                                      &colorBufferFilterNearest,
-                                      FBO_DepthBufferType_TEXTURE,
-                                      GL_NEAREST,
-                                      GL_NEAREST
-                                      );
-    int resolutionDiv = 2; // if this is changed then downsample will have to be adapted too (it only works for 2 today)
-    for(int i=0; i<2; ++i)
-    {
-        lpVolumetricFBO[i] = new FrameBufferObject(giWindowViewPortWidth/resolutionDiv, giWindowViewPortHeight/resolutionDiv,
-                                                   1,
-                                                   &colorBufferInternalFormat,
-                                                   &colorBufferSWRAP,
-                                                   &colorBufferTWRAP,
-                                                   &colorBufferFilterLinear,
-                                                   &colorBufferFilterLinear,
-                                                   //&colorBufferFilteringNearest,
-                                                   //&colorBufferFilteringNearest,
-                                                   FBO_DepthBufferType_NONE
-                                                   );
-        lpHalfResDepthFBO[i] = new FrameBufferObject(giWindowViewPortWidth/resolutionDiv, giWindowViewPortHeight/resolutionDiv,
-                                                     1,
-                                                     &halfResDepthFormat,
-                                                     &colorBufferSWRAP,
-                                                     &colorBufferTWRAP,
-                                                     &colorBufferFilterNearest,
-                                                     &colorBufferFilterNearest,
-                                                     FBO_DepthBufferType_NONE,
-                                                     GL_NEAREST,
-                                                     GL_NEAREST
-                                                     );
-    }
-    
-    lpTempHalfResColorFBO = new FrameBufferObject(giWindowViewPortWidth/resolutionDiv, giWindowViewPortHeight/resolutionDiv,
-                                                  1,
-                                                  &colorBufferInternalFormatRGBA8,
-                                                  &colorBufferSWRAP,
-                                                  &colorBufferTWRAP,
-                                                  &colorBufferFilterLinear,
-                                                  &colorBufferFilterNearest,
-                                                  FBO_DepthBufferType_NONE
-                                                  );
-    
-    const unsigned int cubeShadowRes = 32;
-    cubeShadow = new CubeBufferObject(cubeShadowRes, cubeShadowRes, false, GL_RGBA8);
+
+    createFBOs(giWindowViewPortWidth, giWindowViewPortHeight);
+
+    const unsigned int cubeShadowRes = 256;
+    rebuildCubeShadow(cubeShadowRes);
 }
 
-int main (int argc, char *argv[])
-{   
+int main(int argc, char* argv[]) {
+    bool startFullscreen = false;
 
-    glutInit (&argc, argv);
+    // Parse benchmark and configuration arguments
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--fullscreen") == 0 || strcmp(argv[i], "-f") == 0) {
+            startFullscreen = true;
+        } else if (strcmp(argv[i], "--bench") == 0 && i + 1 < argc) {
+            gBenchFrames = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
+            giWindowViewPortWidth = atoi(argv[++i]);
+            gfWindowViewPortWidth = float(giWindowViewPortWidth);
+        } else if (strcmp(argv[i], "--height") == 0 && i + 1 < argc) {
+            giWindowViewPortHeight = atoi(argv[++i]);
+            gfWindowViewPortHeight = float(giWindowViewPortHeight);
+        } else if (strcmp(argv[i], "--res-div") == 0 && i + 1 < argc) {
+            gVolumetricResDiv = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--shadow-cache") == 0 && i + 1 < argc) {
+            gShadowCache = (atoi(argv[++i]) != 0);
+        } else if (strcmp(argv[i], "--moving-light") == 0 && i + 1 < argc) {
+            movingLight = float(atof(argv[++i]));
+        } else if (strcmp(argv[i], "--taa") == 0 && i + 1 < argc) {
+            useTemporalUpsampling = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--blur") == 0 && i + 1 < argc) {
+            volumetricBlur = atoi(argv[++i]);
+        }
+    }
 
-    glutInitDisplayMode (GLUT_RGB | GLUT_DOUBLE | GLUT_DEPTH);
-    glutInitWindowSize (giWindowViewPortWidth, giWindowViewPortHeight);
-    glutCreateWindow ("Software rasterizer");
-    glutReshapeFunc (reshape);
-    glutDisplayFunc (display);
+    // Disable VSync and enable GPU performance enhancements
+    setenv("vblank_mode", "0", 1);
+    setenv("__GL_SYNC_TO_VBLANK", "0", 1);
+    setenv("mesa_glthread", "true", 1);
+
+    glutInit(&argc, argv);
+
+    glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE | GLUT_DEPTH);
+    glutInitWindowSize(giWindowViewPortWidth, giWindowViewPortHeight);
+    glutCreateWindow("Volumetric Dynamic Lights");
+
+    if (startFullscreen) {
+        toggleFullscreen();
+    }
+
+    GLenum err = glewInit();
+    if (err != GLEW_OK) {
+        printf("Error: %s\n", glewGetErrorString(err));
+    }
+
+    disableVSync();
+
+    // Initialize Dear ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplGLUT_Init();
+    ImGui_ImplOpenGL2_Init();
+
+    // Register Callbacks
+    glutReshapeFunc(reshape);
+    glutDisplayFunc(display);
+    glutIdleFunc(idle);
     glutSpecialFunc(keyboardSpecial);
     glutSpecialUpFunc(keyboardSpecialUp);
     glutKeyboardFunc(keyboardDown);
     glutKeyboardUpFunc(keyboardUp);
-    
-    GLenum err = glewInit();
-    if(err != GLEW_OK)
-    {
-        printf("Error: %s\n",glewGetErrorString(err));
-    }
+    glutMotionFunc(mouseMotion);
+    glutPassiveMotionFunc(mousePassiveMotion);
+    glutMouseFunc(mouseButton);
+    glutMouseWheelFunc(mouseWheel);
 
-    printf("%s\n",argv[0]);
-    
-    printf("Shading language version: %s\n",glGetString(GL_SHADING_LANGUAGE_VERSION));
-    
-    printf("GL_VENDOR    : %s\n",glGetString(GL_VENDOR));
-    printf("GL_RENDERER  : %s\n",glGetString(GL_RENDERER));
-    printf("GL_VERSION   : %s\n",glGetString(GL_VERSION));
-    printf("GL_EXTENSIONS: %s\n",glGetString(GL_EXTENSIONS));
-    
+    printf("%s\n", argv[0]);
+
+    printf("Shading language version: %s\n", glGetString(GL_SHADING_LANGUAGE_VERSION));
+
+    printf("GL_VENDOR    : %s\n", glGetString(GL_VENDOR));
+    printf("GL_RENDERER  : %s\n", glGetString(GL_RENDERER));
+    printf("GL_VERSION   : %s\n", glGetString(GL_VERSION));
+    printf("GL_EXTENSIONS: %s\n", glGetString(GL_EXTENSIONS));
 
     gfElapsedTime = 0.0f;
     gPrevVPMatrix.identity();
-    
+
     initializeOpenGL();
-    
-    gCamera.setTranslationSpeed(5.0f);
-    gCamera.setRotationSpeed(2.0f, 2.0f);
-    Vector3 lStartPos(0.0f,0.0f,0.0f);
-    lStartPos.set(-4.0f, 1.0f,3.0f);
-    gCamera.setPosition(lStartPos);
-#define M_PI_4	0.78539816339744830962
-    gCamera.setYaw(-M_PI_4*2);
-#undef M_PI_4
-    lastClock = clock();
-    currentClock = clock();
-    glutMainLoop ();
+
+    gCamera.reset(Vector3(-4.0f, 1.0f, 3.0f), -1.5707963f, 0.0f);
+    gLastTime = std::chrono::high_resolution_clock::now();
+    glutMainLoop();
+
+    // ImGui cleanup
+    ImGui_ImplOpenGL2_Shutdown();
+    ImGui_ImplGLUT_Shutdown();
+    ImGui::DestroyContext();
+
     return 0;
 }
 
-
 /*
  INTEL HD 3000 Extensions
- 
+
  GL_ARB_transpose_matrix
  GL_ARB_vertex_program
  GL_ARB_vertex_blend

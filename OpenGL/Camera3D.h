@@ -1,132 +1,70 @@
-
-/**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
-*
-* MAIL   : hillaire_sebastien@yahoo.fr
-* SITE   : sebastien.hillaire.free.fr
-*
-*	You are free to totally or partially use this file/code.
-* If you do, please credit me in your software or demo and leave this
-* note.
-*	Share your work and your ideas as much as possible!
-\*********************************************************************/
-
 #ifndef OGLTOOLS_CAMERA3D
 #define OGLTOOLS_CAMERA3D
 
+#include "Matrix4.h"
 #include "OrientPos.h"
-
+#include "Vector3.h"
 
 /**
- *	This class represent a free 3D camera.
- *
- * @author Hillaire Sébastien
+ * Realistic physical first-person 3D camera with momentum and smooth mouse look.
  */
-class Camera3D : public OrientPos
-{
-private:
+class Camera3D : public OrientPos {
+   public:
+    // Physical properties
+    Vector3 velocity;
+    float baseSpeed;
+    float sprintMultiplier;
+    float acceleration;
+    float friction;
 
-	/**
-	 * rotation speed over X axis (rad/pixel/ms)
-	 */
-	float rotSpeedX;
-	/**
-	 * rotation speed over Y axis (rad/pixel/ms)
-	 */
-	float rotSpeedY;
-	/**
-	 * translation speed (unit/ms)
-	 */
-	float tranSpeed;
+    // Mouse orientation
+    float mouseSensitivity;
+    float yawTarget;
+    float pitchTarget;
+    float rotationSmoothing;
+    bool invertY;
 
-	/**
-	 *	Bits indicating current movements
-	 */
-	char movements;
+    // Movement key flags
+    bool moveForward;
+    bool moveBackward;
+    bool moveLeft;
+    bool moveRight;
+    bool moveUp;
+    bool moveDown;
+    bool isSprinting;
 
+    // Mouse drag state
+    bool isDragging;
+    int lastMouseX;
+    int lastMouseY;
 
-protected:
+   public:
+    Camera3D();
+    ~Camera3D();
 
-public:
+    void reset(const Vector3& pos, float initialYaw, float initialPitch);
+    void update(float dt);
 
-	/**
-	 *	Constructor
-	 */
-	Camera3D();
-	/**
-	 *	Destructor
-	 */
-	~Camera3D();
- 
-	/**
-	 *	Set rotation properties
-	 *
-	 * @param xAxis : rotation speed over X axis in rad/pixel/ms
-	 * @param yAxis : rotation speed over Y axis in rad/pixel/ms
-	 */
-	void setRotationSpeed(float xAxis, float yAxis);
-	/**
-	 *	Set translation properties
-	 *
-	 * @param speed : translation speed in unit/ms
-	 */
-	void setTranslationSpeed(float speed);
+    void onMouseMove(int x, int y);
+    void onMouseButton(int button, int state, int x, int y);
+    void onMouseWheel(int dir);
 
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setForward(bool b);
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setBackward(bool b);
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setLeft(bool b);
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setRight(bool b);
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setUp(bool b);
-	/**
-	 *	Set this movement state
-	 *
-	 * @param b : the new state
-	 */
-	void setDown(bool b);
+    void setForward(bool b) { moveForward = b; }
+    void setBackward(bool b) { moveBackward = b; }
+    void setLeft(bool b) { moveLeft = b; }
+    void setRight(bool b) { moveRight = b; }
+    void setUp(bool b) { moveUp = b; }
+    void setDown(bool b) { moveDown = b; }
+    void setSprint(bool b) { isSprinting = b; }
 
-	/**
-	 *	Upadate camera with elapsedTime
-	 *
-	 * @param elapsedTime : in millisecond
-	 * @param mouseOffsetX : mouse movement on screen on x axis
-	 * @param mouseOffsetY : mouse movement on screen on y axis
-	 */
-	void update(float elapsedTime, float mouseOffsetPitch, float mouseOffsetYaw);
+    void setRotationSpeed(float xAxis, float yAxis);
+    void setTranslationSpeed(float speed);
 
-	/**
-	 *	Mult the caméra matrix with OpenGL
-	 */
-	void multOpenGLMatrix();
-    
-    
+    float getYaw() const { return this->yaw; }
+    float getPitch() const { return this->pitch; }
+
+    void multOpenGLMatrix() override;
     void getViewMatrix(Matrix4& mat);
 };
-
-
 
 #endif

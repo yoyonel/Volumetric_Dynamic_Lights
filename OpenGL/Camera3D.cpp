@@ -1,147 +1,157 @@
-
-/**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
-*
-* MAIL   : hillaire_sebastien@yahoo.fr
-* SITE   : sebastien.hillaire.free.fr
-*
-*	You are free to totally or partially use this file/code.
-* If you do, please credit me in your software or demo and leave this
-* note.
-*	Share your work and your ideas as much as possible!
-\*********************************************************************/
-
 #include "Camera3D.h"
 
+#include <algorithm>
+#include <cmath>
+
 #ifdef __linux__
-	#include <GL/glew.h>
-	#include <GL/glut.h>
+#include <GL/glew.h>
+
+#include <GL/glut.h>
 #else
-	#include <glew/glew.h>
-	#include <glut/glut.h>
+#include <glew/glew.h>
+
+#include <glut/glut.h>
 #endif
 
-
-
-
-//movement mask
-const char FORWARD		= 1<<0;
-const char BACKWARD		= 1<<1;
-const char LEFT			= 1<<2;
-const char RIGHT		= 1<<3;
-const char UP			= 1<<4;
-const char DOWN			= 1<<5;
-
-
 Camera3D::Camera3D()
-{
-	this->movements = 0;
-	this->tranSpeed = 0.01f;
-	this->rotSpeedX = 0.0001f;
-	this->rotSpeedY = 0.0001f;
-}
-Camera3D::~Camera3D()
-{
-}
-
-
-void Camera3D::setForward(bool b)
-{
-	if(b)	this->movements |= FORWARD;
-	else	this->movements &= ~FORWARD;
-}
-void Camera3D::setBackward(bool b)
-{
-	if(b)	this->movements |= BACKWARD;
-	else	this->movements &= ~BACKWARD;
-}
-void Camera3D::setLeft(bool b)
-{
-	if(b)	this->movements |= LEFT;
-	else	this->movements &= ~LEFT;
-}
-void Camera3D::setRight(bool b)
-{
-	if(b)	this->movements |= RIGHT;
-	else	this->movements &= ~RIGHT;
-}
-void Camera3D::setUp(bool b)
-{
-	if(b)	this->movements |= UP;
-	else	this->movements &= ~UP;
-}
-void Camera3D::setDown(bool b)
-{
-	if(b)	this->movements |= DOWN;
-	else	this->movements &= ~DOWN;
+    : velocity(0.0f, 0.0f, 0.0f),
+      baseSpeed(6.0f),
+      sprintMultiplier(2.5f),
+      acceleration(25.0f),
+      friction(8.0f),
+      mouseSensitivity(0.003f),
+      yawTarget(0.0f),
+      pitchTarget(0.0f),
+      rotationSmoothing(18.0f),
+      invertY(false),
+      moveForward(false),
+      moveBackward(false),
+      moveLeft(false),
+      moveRight(false),
+      moveUp(false),
+      moveDown(false),
+      isSprinting(false),
+      isDragging(false),
+      lastMouseX(0),
+      lastMouseY(0) {
+    this->position.set(-4.0f, 1.0f, 3.0f);
+    this->yaw = -1.5707963f;
+    this->pitch = 0.0f;
+    this->yawTarget = this->yaw;
+    this->pitchTarget = this->pitch;
+    this->setOrientation(this->yaw, this->pitch, 0.0f);
 }
 
+Camera3D::~Camera3D() {}
 
-void Camera3D::update(float elapsedTime, float mouseOffsetPitch, float mouseOffsetYaw)
-{
-	Matrix4 mat;
-	float rotationPitch, rotationYaw;
-	Vector3 translation(0.0f,0.0f,0.0f);
-
-	//update angles
-	this->getPitch(rotationPitch);
-	this->getYaw(rotationYaw);
-	rotationPitch = this->pitch +	mouseOffsetPitch * this->rotSpeedX * elapsedTime;
-	rotationYaw   = this->yaw	+	mouseOffsetYaw	 * this->rotSpeedY * elapsedTime;
-	//rotation matrix computation
-	this->setOrientation(rotationYaw, rotationPitch, 0);
-
-	//update position if needed
-	if(this->movements)
-	{
-		//compute direction
-		if(this->movements&FORWARD)		translation-= this->Z;	//
-		if(this->movements&BACKWARD)	translation+= this->Z;	//in OpenGL, we look toward the negative z axis
-		if(this->movements&LEFT)		translation-= this->X;	//
-		if(this->movements&RIGHT)		translation+= this->X;	//
-		if(this->movements&UP)			translation+= this->Y;
-		if(this->movements&DOWN)		translation-= this->Y;
-		//add translation based on speed
-		if(translation.x || translation.y || translation.z )
-		{
-			translation.normalize();
-			translation *= this->tranSpeed*elapsedTime;
-			this->position += translation;
-		}
-	}
-
+void Camera3D::reset(const Vector3& pos, float initialYaw, float initialPitch) {
+    this->position = pos;
+    this->yaw = initialYaw;
+    this->pitch = initialPitch;
+    this->yawTarget = initialYaw;
+    this->pitchTarget = initialPitch;
+    this->velocity.set(0.0f, 0.0f, 0.0f);
+    this->setOrientation(this->yaw, this->pitch, 0.0f);
 }
 
-void Camera3D::multOpenGLMatrix()
-{
-	Matrix4 mt, mr;
-	mt.setTranslation(-this->position.x,-this->position.y,-this->position.z);
-	mr.genTransformMat(this->pitch,this->yaw,0);
-	mt = mr * mt;
-	//apply camera transformation matrix
-	glMultMatrixf(mt.toFloatPtr());
+void Camera3D::setRotationSpeed(float xAxis, float yAxis) {
+    this->mouseSensitivity = xAxis;
 }
 
-void Camera3D::getViewMatrix(Matrix4& mat)
-{
-	Matrix4 mt, mr;
-	mt.setTranslation(-this->position.x,-this->position.y,-this->position.z);
-	mr.genTransformMat(this->pitch,this->yaw,0);
-	mat = mr * mt;
+void Camera3D::setTranslationSpeed(float speed) {
+    this->baseSpeed = speed;
 }
 
-
-
-void Camera3D::setRotationSpeed(float xAxis, float yAxis)
-{
-    this->rotSpeedX = xAxis;
-    this->rotSpeedY = yAxis;
+void Camera3D::onMouseButton(int button, int state, int x, int y) {
+    if (button == GLUT_LEFT_BUTTON || button == GLUT_RIGHT_BUTTON || button == GLUT_MIDDLE_BUTTON) {
+        if (state == GLUT_DOWN) {
+            isDragging = true;
+            lastMouseX = x;
+            lastMouseY = y;
+        } else if (state == GLUT_UP) {
+            isDragging = false;
+        }
+    }
 }
-void Camera3D::setTranslationSpeed(float speed)
-{
-    this->tranSpeed = speed;
+
+void Camera3D::onMouseMove(int x, int y) {
+    if (isDragging) {
+        int dx = x - lastMouseX;
+        int dy = y - lastMouseY;
+        lastMouseX = x;
+        lastMouseY = y;
+
+        yawTarget -= float(dx) * mouseSensitivity;
+        pitchTarget += (invertY ? -1.0f : 1.0f) * float(dy) * mouseSensitivity;
+
+        const float maxPitch = 1.55334f;  // ~89 deg
+        if (pitchTarget > maxPitch) pitchTarget = maxPitch;
+        if (pitchTarget < -maxPitch) pitchTarget = -maxPitch;
+    }
 }
 
+void Camera3D::onMouseWheel(int dir) {
+    if (dir > 0)
+        baseSpeed = std::min(50.0f, baseSpeed * 1.15f);
+    else if (dir < 0)
+        baseSpeed = std::max(0.5f, baseSpeed * 0.85f);
+}
 
+void Camera3D::update(float dt) {
+    if (dt <= 0.0f) return;
+    if (dt > 0.1f) dt = 0.1f;  // clamp dt spike
 
+    // Smooth rotation interpolation
+    float rotLerp = 1.0f - std::exp(-rotationSmoothing * dt);
+    this->yaw += (this->yawTarget - this->yaw) * rotLerp;
+    this->pitch += (this->pitchTarget - this->pitch) * rotLerp;
+    this->setOrientation(this->yaw, this->pitch, 0.0f);
 
+    // Compute intended move direction from camera vectors
+    Vector3 moveDir(0.0f, 0.0f, 0.0f);
+    if (moveForward) moveDir -= this->Z;
+    if (moveBackward) moveDir += this->Z;
+    if (moveLeft) moveDir -= this->X;
+    if (moveRight) moveDir += this->X;
+    if (moveUp) moveDir += this->Y;
+    if (moveDown) moveDir -= this->Y;
+
+    float len = std::sqrt(moveDir.x * moveDir.x + moveDir.y * moveDir.y + moveDir.z * moveDir.z);
+    float currentMaxSpeed = baseSpeed * (isSprinting ? sprintMultiplier : 1.0f);
+
+    if (len > 0.0001f) {
+        moveDir.x /= len;
+        moveDir.y /= len;
+        moveDir.z /= len;
+
+        // Accelerate towards desired velocity
+        Vector3 targetVel = moveDir * currentMaxSpeed;
+        Vector3 velDiff = targetVel - velocity;
+        velocity += velDiff * std::min(1.0f, acceleration * dt);
+    } else {
+        // Apply friction damping
+        float damp = std::exp(-friction * dt);
+        velocity *= damp;
+        if (std::abs(velocity.x) < 0.001f) velocity.x = 0.0f;
+        if (std::abs(velocity.y) < 0.001f) velocity.y = 0.0f;
+        if (std::abs(velocity.z) < 0.001f) velocity.z = 0.0f;
+    }
+
+    // Integrate position
+    this->position += velocity * dt;
+}
+
+void Camera3D::multOpenGLMatrix() {
+    Matrix4 mt, mr;
+    mt.setTranslation(-this->position.x, -this->position.y, -this->position.z);
+    mr.genTransformMat(this->pitch, this->yaw, 0);
+    mt = mr * mt;
+    glMultMatrixf(mt.toFloatPtr());
+}
+
+void Camera3D::getViewMatrix(Matrix4& mat) {
+    Matrix4 mt, mr;
+    mt.setTranslation(-this->position.x, -this->position.y, -this->position.z);
+    mr.genTransformMat(this->pitch, this->yaw, 0);
+    mat = mr * mt;
+}

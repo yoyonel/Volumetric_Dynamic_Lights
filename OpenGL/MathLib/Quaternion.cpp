@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -13,7 +13,6 @@
 
 #include "Quaternion.h"
 
-const Quaternion quat_Xaxis( 1.0f, 0.0f, 0.0f, 0.0f);
-const Quaternion quat_Yaxis( 0.0f, 1.0f, 0.0f, 0.0f);
-const Quaternion quat_Zaxis( 0.0f, 0.0f, 1.0f, 0.0f);
-
+const Quaternion quat_Xaxis(1.0f, 0.0f, 0.0f, 0.0f);
+const Quaternion quat_Yaxis(0.0f, 1.0f, 0.0f, 0.0f);
+const Quaternion quat_Zaxis(0.0f, 0.0f, 1.0f, 0.0f);

@@ -1,6 +1,6 @@
 
 /**********************************************************************\
-* AUTHOR : HILLAIRE Sébastien
+* AUTHOR : HILLAIRE SÃ©bastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -13,8 +13,6 @@
 
 #ifndef OGLTOOLS_OGLSHAPES
 #define OGLTOOLS_OGLSHAPES
-
-
 
 /**
  *	Render a cube with smooth normal. (front face in CCW)
@@ -38,6 +36,5 @@ void renderFlatCube(bool emitNormal, bool emitTexCoord);
 void renderScreenQuad();
 
 void renderEnvCube();
-
 
 #endif
