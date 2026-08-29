@@ -26,7 +26,7 @@ if [ -f .clang-tidy ]; then
 fi
 
 FILES_TO_LINT=()
-ALL_FILES=$(find OpenGL -type f -name "*.cpp" | sort && echo "main.cpp")
+ALL_FILES=$(find src -type f -name "*.cpp" | sort)
 
 for f in $ALL_FILES; do
     SENTINEL="$CACHE_DIR/$f.linted"

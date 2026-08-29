@@ -2,9 +2,9 @@
 version: '3'
 
 vars:
-  SRC_DIRS: 'OpenGL main.cpp'
+  SRC_DIRS: 'src'
   SRC_FILES:
-    sh: find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) | tr '\n' ' ' && echo "main.cpp"
+    sh: find src -type f \( -name "*.cpp" -o -name "*.h" \) | tr '\n' ' '
   BUILD_DIR: 'build'
   NPROC:
     sh: nproc 2>/dev/null || echo 4
@@ -52,13 +52,10 @@ tasks:
         --error-exitcode=0
         --language=c++
         --std=c++14
-        -IOpenGL
-        -IOpenGL/MathLib
-        -IOpenGL/ShaderManager
-        -IOpenGL/TextureManager
+        -Isrc
         -Ideps/imgui
         -Ideps/imgui/backends
-        OpenGL main.cpp
+        src
       - echo "✅ cppcheck analysis complete."
 
   tidy:
@@ -71,7 +68,7 @@ tasks:
     preconditions:
       - test -f {{.BUILD_DIR}}/compile_commands.json || (mkdir -p {{.BUILD_DIR}} && cd {{.BUILD_DIR}} && cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .. > /dev/null)
     cmds:
-      - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^(OpenGL/|main\.cpp)' 'OpenGL/.*|main\.cpp'
+      - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^src/' 'src/.*'
       - echo "✅ Full clang-tidy analysis complete."
 
   lint:
@@ -98,6 +95,4 @@ tasks:
     cmds:
       - >
         echo "=== Domain C++ Sources LOC ===";
-        find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) -exec wc -l {} + | sort -n;
-        echo "=== main.cpp LOC ===";
-        wc -l main.cpp
+        find src -type f \( -name "*.cpp" -o -name "*.h" \) | xargs wc -l | sort -n
