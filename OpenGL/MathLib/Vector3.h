@@ -74,20 +74,8 @@ class Vector3 {
      */
     inline void zero(void) { x = y = z = 0.0f; }
 
-    inline float operator[](int i) const {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 3))
-            std::cout << "const float Vector3::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
-    inline float& operator[](int i) {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 3))
-            std::cout << "const float Vector3::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
+    inline float operator[](int i) const { return (i == 0) ? x : ((i == 1) ? y : z); }
+    inline float& operator[](int i) { return (i == 0) ? x : ((i == 1) ? y : z); }
 
     inline Vector3 operator-() const { return Vector3(-x, -y, -z); }
 
@@ -248,12 +236,12 @@ class Vector3 {
      *
      * @return the angle in degree
      */
-    inline float getAngle(Vector3& v) {
-        float dot = this->dot(v);
+    inline float getAngle(const Vector3& v) {
+        float dotProd = this->dot(v);
         if (y < 0.0f) {
-            return -acosf(dot) * (180.0f / PI);
+            return -acosf(dotProd) * (180.0f / PI);
         } else {
-            return acosf(dot) * (180.0f / PI);
+            return acosf(dotProd) * (180.0f / PI);
         }
     }
 };

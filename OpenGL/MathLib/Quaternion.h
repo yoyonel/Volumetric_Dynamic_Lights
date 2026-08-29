@@ -96,20 +96,8 @@ class Quaternion {
             w = sqrtf(t);
     }
 
-    inline float operator[](int i) const {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 4))
-            std::cout << "const float Quaternion::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
-    inline float& operator[](int i) {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 4))
-            std::cout << "const float Quaternion::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
+    inline float operator[](int i) const { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+    inline float& operator[](int i) { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
 
     inline Quaternion operator-() const { return Quaternion(-x, -y, -z, -w); }
 
@@ -290,7 +278,7 @@ class Quaternion {
      */
     inline void slerp(const Quaternion& q1, const Quaternion& q2, float t) {
         Quaternion temp;
-        float omega, cosom, sinom, scale0, scale1;
+        float cosom, scale0, scale1;
 
         if (t <= 0.0f) {
             *this = q1;
@@ -314,8 +302,8 @@ class Quaternion {
         }
 
         if ((1.0f - cosom) > 1e-6f) {
-            omega = acosf(cosom);
-            sinom = 1.0f / sinf(omega);
+            float omega = acosf(cosom);
+            float sinom = 1.0f / sinf(omega);
             scale0 = sinf((1.0f - t) * omega) * sinom;
             scale1 = sinf(t * omega) * sinom;
         } else {

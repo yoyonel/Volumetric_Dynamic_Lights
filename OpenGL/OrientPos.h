@@ -71,7 +71,7 @@ class OrientPos {
     /**
      * @param v : position
      */
-    inline void setPosition(Vector3& v) { this->position = v; }
+    inline void setPosition(const Vector3& v) { this->position = v; }
     /**
      * @param yaw : yaw angle
      * @param pitch : pitch angle

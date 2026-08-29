@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -30,7 +29,6 @@ class Sphere {
      */
     float r;
 
-   protected:
    public:
     /**
      * sphere center
@@ -40,10 +38,8 @@ class Sphere {
     /**
      *	constructor
      */
-    inline Sphere(void) {
-        c.set(0.0f, 0.0f, 0.0f);
-        r = 1.0f;
-    }
+    inline Sphere(void) : r(1.0f), c(0.0f, 0.0f, 0.0f) {}
+
     /**
      *	constructor with parameters.
      *
@@ -52,10 +48,7 @@ class Sphere {
      *
      * @pre : r>=0
      */
-    inline Sphere(const Vector3 c, const float r) {
-        this->c = c;
-        this->setRadius(r);
-    }
+    inline Sphere(const Vector3& c, const float r) : r(ABS(r)), c(c) {}
 
     /**
      * radius accessor
@@ -63,6 +56,7 @@ class Sphere {
      * @return the radius. (always a positive value)
      */
     inline float getRadius() const { return this->r; }
+
     /**
      * radius modifier
      *
@@ -76,16 +70,13 @@ class Sphere {
      * @param c : center
      * @param r : radius
      */
-    inline void set(const Vector3 c, const float r) {
+    inline void set(const Vector3& c, const float r) {
         this->c = c;
-        this->r = r;
+        this->r = ABS(r);
     }
 
     inline bool operator==(const Sphere& s) const { return equals(s); }
-    inline bool operator!=(const Sphere& s) const {
-        if (r != s.r || c != s.c) return false;
-        return true;
-    }
+    inline bool operator!=(const Sphere& s) const { return !equals(s); }
 
     /**
      *	Comparison function
@@ -102,11 +93,11 @@ class Sphere {
      * @param dV : the line direction
      * @param dest : the intersection point. REM : dest is vec3_origin if there is no intersection point
      */
-    inline void intersectSphere(Vector3& dO, Vector3& dV, Vector3& dest) {
+    inline void intersectSphere(const Vector3& dO, const Vector3& dV, Vector3& dest) const {
         Vector3 Q = c - dO;
-        float c = Q.length();
+        float qLen = Q.length();
         float v = Q.dot(dV);
-        float d = (r * r) - (c * c - v * v);
+        float d = (r * r) - (qLen * qLen - v * v);
 
         if (d < 0.0f)
             dest = vec3_origin;
@@ -121,11 +112,11 @@ class Sphere {
      * @param dV : the line direction
      * @return the intersection point distance. -1 if there is no intersection point
      */
-    inline float intersectSphere(Vector3& dO, Vector3& dV) {
+    inline float intersectSphere(const Vector3& dO, const Vector3& dV) const {
         Vector3 Q = c - dO;
-        float c = Q.length();
+        float qLen = Q.length();
         float v = Q.dot(dV);
-        float d = (r * r) - (c * c - v * v);
+        float d = (r * r) - (qLen * qLen - v * v);
 
         if (d < 0.0f)
             return -1.0f;

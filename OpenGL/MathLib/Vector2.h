@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -24,64 +23,50 @@
  * @author Hillaire Sébastien
  */
 class Vector2 {
-   private:
-   protected:
    public:
     /**
-	 *	x coordinate
-	 */
+     *	x coordinate
+     */
     float x;
     /**
-	 *	y coordinate
-	 */
+     *	y coordinate
+     */
     float y;
 
     /**
-	 *	constuctor.
-	 */
+     *	constuctor.
+     */
     inline Vector2(void) { x = y = 0.0f; }
+
     /**
-	 *	constructor with paramters.
-	 *
-	 * @param x : x coordinate
-	 * @param y : y
-     * coordinate
-	 */
+     *	constructor with paramters.
+     *
+     * @param x : x coordinate
+     * @param y : y coordinate
+     */
     inline Vector2(const float x, const float y) {
         this->x = x;
         this->y = y;
     }
 
     /**
-	 *	use to set parameters.
-	 *
-	 * @param x : x coordinate
-	 * @param y : y coordinate
-
+     *	use to set parameters.
+     *
+     * @param x : x coordinate
+     * @param y : y coordinate
      */
     inline void set(const float x, const float y) {
         this->x = x;
         this->y = y;
     }
+
     /**
      *	set the null vector
      */
     inline void zero(void) { x = y = 0.0f; }
 
-    inline float operator[](int i) const {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 2))
-            std::cout << "const float Vector2::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
-    inline float& operator[](int i) {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 2))
-            std::cout << "const float Vector2::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
+    inline float operator[](int i) const { return (i == 0) ? x : y; }
+    inline float& operator[](int i) { return (i == 0) ? x : y; }
 
     inline Vector2 operator-() const { return Vector2(-x, -y); }
 
@@ -145,16 +130,16 @@ class Vector2 {
     }
 
     /**
-	 *	Comparison fonction
-	 *
-	 * @param v : the vector to compare with this this
-	 *
+     *	Comparison fonction
+     *
+     * @param v : the vector to compare with this this
+     *
      * @return true if both vectors are equal, els false.
      */
     inline bool equals(const Vector2& v) const { return ((x == v.x) && (y == v.y)); }
 
     /**
-	 *	Set all vector component to its aboslute value
+     *	Set all vector component to its aboslute value
      */
     inline void setPositiveValue() {
         x = ABS(x);
@@ -162,19 +147,19 @@ class Vector2 {
     }
 
     /**
-	 *	return the length of the vector
-	 *
-	 * @return the length
+     *	return the length of the vector
+     *
+     * @return the length
      */
     inline float length(void) const { return sqrtf(x * x + y * y); }
     /**
-	 *	return the squared length of the vector
-	 *
-	 * @return the squared length
+     *	return the squared length of the vector
+     *
+     * @return the squared length
      */
     inline float lengthSquared(void) const { return (x * x + y * y); }
     /**
-	 *	normalize this vector
+     *	normalize this vector
      */
     inline void normalize(void) {
         float invLen = 1.0f / this->length();
@@ -183,22 +168,20 @@ class Vector2 {
     }
 
     /**
-	 *	compute a dot product
-	 *
-	 * @param v : the other vector used to compute the dot product
-
-     * *
-	 * @return the dot product result
+     *	compute a dot product
+     *
+     * @param v : the other vector used to compute the dot product
+     *
+     * @return the dot product result
      */
     inline float dot(const Vector2& v) const { return (x * v.x + y * v.y); }
 
     /**
-	 *	Linear interpolation. The result is stored in this vector.
-	 *
-	 * @param v1 : start
-     * quaternion
-	 * @param v2 : end quaternion
-	 * @param l : interpolation coefficient
+     *	Linear interpolation. The result is stored in this vector.
+     *
+     * @param v1 : start vector
+     * @param v2 : end vector
+     * @param l : interpolation coefficient
      */
     inline void lerp(const Vector2& v1, const Vector2& v2, const float l) {
         if (l <= 0.0f) {
@@ -218,7 +201,6 @@ class Vector2 {
     inline float getAngleWithX() {
         float len = this->length();
         if (len == 0.0f) {
-            // pour éviter la division par 0
             return 0.0f;
         }
         if (y < 0.0f) {
@@ -229,23 +211,18 @@ class Vector2 {
     }
 
     /**
-	 *	Get the non oriented angle between this vector and an other vector.
-	 *
-	 * @pre : v is
-     * normalized
-	 * @pre : this is normalized
-	 *
-	 * @param v : the other vector
-	 *
-	 * @return the
-     * angle in degree
+     *	Get the non oriented angle between this vector and an other vector.
+     *
+     * @pre : v is normalized
+     * @pre : this is normalized
+     * @return the angle in degree
      */
-    inline float getAngle(Vector2& v) {
-        float dot = this->dot(v);
+    inline float getAngle(const Vector2& v) {
+        float dotProd = this->dot(v);
         if (y < 0.0f) {
-            return -acosf(dot) * (180.0f / PI);
+            return -acosf(dotProd) * (180.0f / PI);
         } else {
-            return acosf(dot) * (180.0f / PI);
+            return acosf(dotProd) * (180.0f / PI);
         }
     }
 };

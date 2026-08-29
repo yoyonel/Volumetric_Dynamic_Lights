@@ -82,20 +82,8 @@ class Vector4 {
      */
     inline void zero(void) { x = y = z = w = 0.0f; }
 
-    inline float operator[](int i) const {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 4))
-            std::cout << "const float Vector4::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
-    inline float& operator[](int i) {
-#ifdef _DEBUG
-        if ((i < 0) && (i >= 4))
-            std::cout << "const float Vector4::operator[](int i)const : i invalide : " << i << "." << std::endl;
-#endif
-        return (&x)[i];
-    }
+    inline float operator[](int i) const { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+    inline float& operator[](int i) { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
 
     inline Vector4 operator-() const { return Vector4(-x, -y, -z, -w); }
 
@@ -251,12 +239,12 @@ class Vector4 {
      *
      * @return the angle in degree
      */
-    inline float getAngle(Vector4& v) {
-        float dot = this->dot(v);
+    inline float getAngle(const Vector4& v) {
+        float dotProd = this->dot(v);
         if (y < 0.0f) {
-            return -acosf(dot) * (180.0f / PI);
+            return -acosf(dotProd) * (180.0f / PI);
         } else {
-            return acosf(dot) * (180.0f / PI);
+            return acosf(dotProd) * (180.0f / PI);
         }
     }
 };
