@@ -27,7 +27,7 @@ Checks: >
   -modernize-use-trailing-return-type,
   -cert-err58-cpp
 
-HeaderFilterRegex: '^(OpenGL/|main\.cpp)'
+HeaderFilterRegex: '^src/'
 WarningsAsErrors: ''
 
 CheckOptions:
