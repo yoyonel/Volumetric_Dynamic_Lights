@@ -40,33 +40,33 @@ class ImageTGA : public Image {
     /**
      * @see Image
      */
-    void setBPP(int newBpp);
+    void setBPP(int newBpp) override;
 
    public:
     /**
      * @see Image
      */
-    unsigned char* getDatasPointer();
+    unsigned char* getDatasPointer() override;
 
     /**
      * @see Image
      */
-    unsigned short getBPP();
+    unsigned short getBPP() override;
 
     /**
      * @see Image
      */
-    unsigned int getHeight();
+    unsigned int getHeight() override;
 
     /**
      * @see Image
      */
-    unsigned int getWidth();
+    unsigned int getWidth() override;
 
     /**
      * @see Image
      */
-    bool load(const char* filepath);
+    bool load(const char* filepath) override;
 
     /**
      * constructor
@@ -76,7 +76,7 @@ class ImageTGA : public Image {
     /**
      * destructor
      */
-    ~ImageTGA();
+    ~ImageTGA() override;
 };
 
 #endif

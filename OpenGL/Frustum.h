@@ -138,7 +138,7 @@ struct BoundingBox {
      * @param aabb : la aabb avec laquelle on doit testé la collision.
      * @return true s'il y a collision; false sinon.
      */
-    bool collide(BoundingBox* aabb);
+    bool collide(const BoundingBox* aabb);
 };
 
 /**
@@ -188,7 +188,7 @@ class Frustum {
      *
      * @return true si le point est dans le volume
      */
-    bool pointInFrustum(float* pos);
+    bool pointInFrustum(const float* pos);
 
     /**
      * Permet de savoir si une sphere est dans le frustum
@@ -198,7 +198,7 @@ class Frustum {
      *
      * @return true si la sphere est dans le volume
      */
-    bool sphereInFrustum(float* pos, float radius);
+    bool sphereInFrustum(const float* pos, float radius);
 
     /**
      * Permet de savoir si un cube est dans le frustum
@@ -208,7 +208,7 @@ class Frustum {
      *
      * @return true si le cube est dans le volume
      */
-    bool cubeInFrustum(float* pos, float sideSize);
+    bool cubeInFrustum(const float* pos, float sideSize);
 
     /**
      * Permet de savoir si un cube est dans le frustum
@@ -220,7 +220,7 @@ class Frustum {
      *
      * @return true si le cube est dans le volume
      */
-    bool paveInFrustum(float* pos, float sideSizex, float sideSizey, float sideSizez);
+    bool paveInFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez);
 
     /**
      * Permet de savoir si un rectangle est dans le frustum
@@ -229,7 +229,7 @@ class Frustum {
      *
      * @return true si le rectangle est dans le volume
      */
-    bool rectangleInFrustum(float* v1, float* v2, float* v3, float* v4);
+    bool rectangleInFrustum(const float* v1, const float* v2, const float* v3, const float* v4);
 
     /**
      * Permet de savoir si un triangle est dans le frustum
@@ -238,7 +238,7 @@ class Frustum {
      *
      * @return true si le triangle est dans le volume
      */
-    bool triangleInFrustum(float* v1, float* v2, float* v3);
+    bool triangleInFrustum(const float* v1, const float* v2, const float* v3);
 
     /**
      * Permet de copier le volume de clipping du frustum courant pour utilisation ultérieur
@@ -257,7 +257,7 @@ class Frustum {
      * @param sideSizey la demi-taille d'un coté du cube sur l'axe Y
      * @param sideSizez la demi-taille d'un coté du cube sur l'axe Z
      */
-    void genCubicFrustum(float* pos, float sideSizex, float sideSizey, float sideSizez);
+    void genCubicFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez);
 
     /**
      *	Permet d'obtenir un pointeur sur la matrice de projection
@@ -273,7 +273,7 @@ class Frustum {
      * @param camera pointeur sur les 3 float donannt la position de la caméra
      * @param portal les quatres points du portal.
      */
-    void setPortalv(float camera[3], float portal[4][3]);
+    void setPortalv(const float camera[3], const float portal[4][3]);
 
     /**
      *	Permet de bouger le plan de clipping proche. Pour le faire passé par le point p.
@@ -281,7 +281,7 @@ class Frustum {
      *
      * @param le point par lequel on veut que le plan de clipping proche passe.(pointeur sur 3 float xyz)
      */
-    void moveFrontClipPlane(float* p);
+    void moveFrontClipPlane(const float* p);
 };
 
 #endif

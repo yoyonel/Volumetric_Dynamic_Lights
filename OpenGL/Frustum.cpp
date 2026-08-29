@@ -10,7 +10,7 @@
 
 #include "Frustum.h"
 
-Frustum::Frustum() {}
+Frustum::Frustum() : frustum{}, modl{}, proj{}, clip{} {}
 
 Frustum::~Frustum() {}
 
@@ -86,7 +86,7 @@ void Frustum::update() {
     frustum[3][2] /= t;
     frustum[3][3] /= t;
 
-    /* Extrait le plan ELOIGNE */
+    /* Extrait le plan ARRIERE (au fond de l'ecran) */
     frustum[4][0] = clip[3] - clip[2];
     frustum[4][1] = clip[7] - clip[6];
     frustum[4][2] = clip[11] - clip[10];
@@ -97,7 +97,7 @@ void Frustum::update() {
     frustum[4][2] /= t;
     frustum[4][3] /= t;
 
-    /* Extrait le plan PROCHE */
+    /* Extrait le plan AVANT (au plus pres de l'ecran) */
     frustum[5][0] = clip[3] + clip[2];
     frustum[5][1] = clip[7] + clip[6];
     frustum[5][2] = clip[11] + clip[10];
@@ -109,7 +109,7 @@ void Frustum::update() {
     frustum[5][3] /= t;
 }
 
-bool Frustum::pointInFrustum(float* pos) {
+bool Frustum::pointInFrustum(const float* pos) {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
@@ -125,22 +125,15 @@ bool Frustum::pointInFrustum(float* pos) {
     return true;
 }
 
-bool Frustum::sphereInFrustum(float* pos, float radius) {
+bool Frustum::sphereInFrustum(const float* pos, float radius) {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
     int c = 0;  // le compteur
-    /*
-    le nombre de fois qu on est dans le frustum :
-            c = 6 fois, la sphère est completement dans le frustum
-            c = 0 fois, la sphère est completement en dehors du frustum
-            sinon, sphère coupe le bord du frustum
-    */
-    float d;  // la "distance orienté" du centre de la sphere au plan
 
     for (int p = 0; p < 6; p++)  // pour tous les plans
     {
-        d = frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3];
+        float d = frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3];
 
         if (d <= -radius)  //
         {
@@ -156,7 +149,7 @@ bool Frustum::sphereInFrustum(float* pos, float radius) {
     return true;
 }
 
-bool Frustum::cubeInFrustum(float* pos, float sideSize) {
+bool Frustum::cubeInFrustum(const float* pos, float sideSize) {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
@@ -203,7 +196,7 @@ bool Frustum::cubeInFrustum(float* pos, float sideSize) {
     return true;
 }
 
-bool Frustum::paveInFrustum(float* pos, float sideSizex, float sideSizey, float sideSizez) {
+bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez) {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
@@ -250,7 +243,7 @@ bool Frustum::paveInFrustum(float* pos, float sideSizex, float sideSizey, float 
     return true;
 }
 
-bool Frustum::rectangleInFrustum(float* v1, float* v2, float* v3, float* v4) {
+bool Frustum::rectangleInFrustum(const float* v1, const float* v2, const float* v3, const float* v4) {
     for (int p = 0; p < 6; p++) {
         if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
@@ -265,7 +258,7 @@ bool Frustum::rectangleInFrustum(float* v1, float* v2, float* v3, float* v4) {
     return true;
 }
 
-bool Frustum::triangleInFrustum(float* v1, float* v2, float* v3) {
+bool Frustum::triangleInFrustum(const float* v1, const float* v2, const float* v3) {
     for (int p = 0; p < 6; p++) {
         if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
@@ -329,7 +322,7 @@ void Frustum::getClippingVolume(ClippingVolume* cv) {
             cv->clipPlanes[2][2]=-cv->clipPlanes[2][2];*/
 }
 
-void Frustum::genCubicFrustum(float* pos, float sideSizex, float sideSizey, float sideSizez) {
+void Frustum::genCubicFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez) {
     // on positionne le frustum
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
@@ -353,7 +346,7 @@ void Frustum::genCubicFrustum(float* pos, float sideSizex, float sideSizey, floa
     glPopMatrix();
 }
 
-void Frustum::setPortalv(float camera[3], float portal[4][3]) {
+void Frustum::setPortalv(const float camera[3], const float portal[4][3]) {
     float vect1[3];
     float vect2[3];
     float normal[3];
@@ -469,20 +462,19 @@ void Frustum::setPortalv(float camera[3], float portal[4][3]) {
     vect2[1] = camera[1] - portal[0][1];
     vect2[2] = camera[2] - portal[0][2];
 
-    // on calcule la normal au 2 vecteur precedents
+    // on calcule le produit vectoriel pour obtenir la normale du plan
     normal[0] = vect1[1] * vect2[2] - vect1[2] * vect2[1];
     normal[1] = vect1[2] * vect2[0] - vect1[0] * vect2[2];
     normal[2] = vect1[0] * vect2[1] - vect1[1] * vect2[0];
 
-    // on calcule la norme du vecteur normal
-    norm = sqrt(pow(normal[0], 2) + pow(normal[1], 2) + pow(normal[2], 2));
-    // et on normalize la normal
-    normal[0] /= -norm;
-    normal[1] /= -norm;
-    normal[2] /= -norm;
+    // on normalise
+    norm = sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    normal[0] /= norm;
+    normal[1] /= norm;
+    normal[2] /= norm;
 
-    // on calcule la distance planaire (ax+by+cz+d=0)
-    d = -(portal[3][0] * normal[0] + portal[3][1] * normal[1] + portal[3][2] * normal[2]);
+    // on calcule d
+    d = -camera[0] * normal[0] - camera[1] * normal[1] - camera[2] * normal[2];
 
     // et on met le tout dans le frustum du haut
     frustum[3][0] = normal[0];
@@ -491,7 +483,7 @@ void Frustum::setPortalv(float camera[3], float portal[4][3]) {
     frustum[3][3] = d;
 }
 
-void Frustum::moveFrontClipPlane(float* p) {
+void Frustum::moveFrontClipPlane(const float* p) {
     float dotp = p[0] * frustum[5][0] + p[1] * frustum[5][1] + p[2] * frustum[5][2];
     float dist = -dotp - frustum[5][3];  // distance du point au plan perpendiculairement
     frustum[5][3] += dist;               // nouvelle équation de plan: seul 'd' change
@@ -548,7 +540,7 @@ void BoundingBox::computeLimitInverse() {
     this->sizez = (this->maxz - this->minz) / 2.0f;
 }
 
-bool BoundingBox::collide(BoundingBox* aabb) {
+bool BoundingBox::collide(const BoundingBox* aabb) {
     if (((this->minx < aabb->maxx) && (this->maxx > aabb->minx)) &&  // sur x
         ((this->miny < aabb->maxy) && (this->maxy > aabb->miny)) &&  // sur y
         ((this->minz < aabb->maxz) && (this->maxz > aabb->minz)))    // sur z

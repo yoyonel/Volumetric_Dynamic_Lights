@@ -202,10 +202,10 @@ void GPUProgramManager::setGlslHeaderString(const char* _glslHeader) {
     glslHeader = _glslHeader;
 }
 
-void GPUProgramManager::setIncludedHeaderFiles(std::vector<std::string>& _glslIncludedHeaders) {
+void GPUProgramManager::setIncludedHeaderFiles(const std::vector<std::string>& _glslIncludedHeaders) {
     glslIncludedHeaders = _glslIncludedHeaders;
 }
 
-void GPUProgramManager::setDefines(std::vector<std::string>& _defines) {
+void GPUProgramManager::setDefines(const std::vector<std::string>& _defines) {
     glslDefines = _defines;
 }

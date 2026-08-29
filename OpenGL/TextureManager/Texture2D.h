@@ -79,7 +79,7 @@ class Texture2D : public Texture {
     /**
      * Protected destructor
      */
-    virtual ~Texture2D();
+    ~Texture2D() override;
 
     /**
      *	Create a 2D texture from image(s). You can load power and non power
@@ -102,15 +102,15 @@ class Texture2D : public Texture {
     /**
      *	@see Texture
      */
-    void loadInVideoMem();
+    void loadInVideoMem() override;
     /**
      *	@see Texture
      */
-    void reload();
+    void reload() override;
     /**
      *	@see Texture
      */
-    void unload(bool force = false);
+    void unload(bool force = false) override;
 
    protected:
    public:

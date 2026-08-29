@@ -91,7 +91,7 @@ class CubeBufferObject {
     /**
      *
      */
-    void setCenterPosition(Vector3& centerPos);
+    void setCenterPosition(const Vector3& centerPos);
     /**
      *
      */

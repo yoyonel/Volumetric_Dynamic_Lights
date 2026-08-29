@@ -122,7 +122,7 @@ bool TextureCubeMapARB::genCubeMap(const char* name, const char* xn, const char*
     fclose(f);
 
     this->name = name;
-    this->path = path;
+    this->path = xn;
     this->loaded = true;
     this->isNormalizedCubeMap = false;
     return true;
@@ -207,11 +207,7 @@ void TextureCubeMapARB::reload() {
 }
 
 void TextureCubeMapARB::unload(bool force) {
-    //	We unload the texture from video memory only if it's in the video memory, if we can
-    // modify its attributs and it's not lock in video memory. OR if the unload is forced.
-    if ((this->loadedInVideoMem && !this->lockedAttrib && !this->lockedInMem) || force) {
-        // on détruit l'objet de texture
-        this->enableTexture();
+    if (this->id != 0 && (force || !this->lockedInMem)) {
         glDeleteTextures(1, &this->id);
         this->disableTexture();
         this->loadedInVideoMem = false;
@@ -219,10 +215,8 @@ void TextureCubeMapARB::unload(bool force) {
 }
 
 void TextureCubeMapARB::loadCubeFaceInVideoMem(GLenum face, const std::string path) {
-    unsigned int finalWidth;
-    unsigned int finalHeight;
     GLubyte* scaledImage = NULL;
-    Image* img;
+    Image* img = NULL;
 
     const char* pc = path.c_str() + strlen(path.c_str()) - 3;
     if (strcmp(pc, "bmp") == 0)
@@ -231,8 +225,8 @@ void TextureCubeMapARB::loadCubeFaceInVideoMem(GLenum face, const std::string pa
         img = new ImageTGA();
 
     if (img->load(path.c_str())) {
-        finalWidth = img->getWidth();
-        finalHeight = img->getHeight();
+        unsigned int finalWidth = img->getWidth();
+        unsigned int finalHeight = img->getHeight();
 
         //
         // image scaling

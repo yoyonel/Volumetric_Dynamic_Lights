@@ -94,33 +94,33 @@ class ImageBMP : public Image {
     /**
      * @see Image
      */
-    void setBPP(int newBpp);
+    void setBPP(int newBpp) override;
 
    public:
     /**
      * @see Image
      */
-    unsigned char* getDatasPointer();
+    unsigned char* getDatasPointer() override;
 
     /**
      * @see Image
      */
-    unsigned short getBPP();
+    unsigned short getBPP() override;
 
     /**
      * @see Image
      */
-    unsigned int getHeight();
+    unsigned int getHeight() override;
 
     /**
      * @see Image
      */
-    unsigned int getWidth();
+    unsigned int getWidth() override;
 
     /**
      * @see Image
      */
-    bool load(const char* filepath);
+    bool load(const char* filepath) override;
 
     /**
      * constructor
@@ -130,7 +130,7 @@ class ImageBMP : public Image {
     /**
      * destructor
      */
-    ~ImageBMP();
+    ~ImageBMP() override;
 
     /**
      *	Capture an image from an OpenL render buffer and save it to disk
@@ -145,7 +145,7 @@ class ImageBMP : public Image {
      *
      * @return true if image have been saved successfuly
      */
-    static bool captureAndSaveToDisk(char* filePath, int x, int y, int width, int height);
+    static bool captureAndSaveToDisk(const char* filePath, int x, int y, int width, int height);
 
     /**
      *	Save an OpenGL texture to the disk. (good for texture and frame buffer object)

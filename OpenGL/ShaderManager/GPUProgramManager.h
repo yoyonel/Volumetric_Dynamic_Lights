@@ -122,8 +122,8 @@ class GPUProgramManager {
 
     void setGlslHeaderString(const char* glslHeader);
 
-    void setIncludedHeaderFiles(std::vector<std::string>& includedHeaders);
-    void setDefines(std::vector<std::string>& defines);
+    void setIncludedHeaderFiles(const std::vector<std::string>& includedHeaders);
+    void setDefines(const std::vector<std::string>& defines);
 };
 
 #endif

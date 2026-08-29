@@ -76,7 +76,7 @@ class TextureCubeMapARB : public Texture {
     /**
      * Protected destructor
      */
-    virtual ~TextureCubeMapARB();
+    ~TextureCubeMapARB() override;
 
     /**
      *
@@ -120,15 +120,15 @@ class TextureCubeMapARB : public Texture {
     /**
      *	@see Texture
      */
-    void loadInVideoMem();
+    void loadInVideoMem() override;
     /**
      *	@see Texture
      */
-    void reload();
+    void reload() override;
     /**
      *	@see Texture
      */
-    void unload(bool force = false);
+    void unload(bool force = false) override;
 
    protected:
    public:

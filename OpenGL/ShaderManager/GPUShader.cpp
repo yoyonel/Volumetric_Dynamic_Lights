@@ -29,7 +29,7 @@ GPUShader::~GPUShader() {
     this->unload();
 }
 
-GPUShader::GPUShader(GPUShader&) {
+GPUShader::GPUShader(GPUShader& other) : id(0), shaderType(other.shaderType) {
     // not used
 }
 

@@ -147,7 +147,7 @@ CubeBufferObject::~CubeBufferObject() {
 
 //////////////////////////////////////////////////////////////////////////////////
 
-void CubeBufferObject::setCenterPosition(Vector3& centerPos) {
+void CubeBufferObject::setCenterPosition(const Vector3& centerPos) {
     this->centerPosition = centerPos;
 }
 

@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -21,7 +20,7 @@
 #define TGA_A 3     // Alpha channel
 #define TGA_RLE 10  // RLE compressed TGA
 
-ImageTGA::ImageTGA() : Image() {
+ImageTGA::ImageTGA() : Image(), bpp(0), width(0), height(0) {
     datas = NULL;
 }
 
@@ -35,9 +34,6 @@ bool ImageTGA::load(const char* filepath) {
     unsigned char imageType = 0;  // image type
     unsigned char bits = 0;       // bpp
     FILE* pFile = NULL;
-    int channels = 0;  // channel number (3 = RGA : 4 = RGBA)
-    int stride = 0;    // ligne length
-    int i = 0;
 
     if ((pFile = fopen(filepath, "rb")) == NULL) {
         return false;
@@ -67,10 +63,8 @@ bool ImageTGA::load(const char* filepath) {
 
     if (imageType != TGA_RLE) {
         if (bits == 24 || bits == 32) {
-            // channel number
-            channels = bits / 8;
-            // lenght of a line in byte
-            stride = channels * width;
+            int channels = bits / 8;
+            int stride = channels * width;
 
             delete[] datas;
             datas = new unsigned char[stride * height];
@@ -82,69 +76,52 @@ bool ImageTGA::load(const char* filepath) {
                 fread(line, stride, 1, pFile);
 
                 // swap R and B channel to have RGB format
-                for (i = 0; i < stride; i += channels) {
+                for (int i = 0; i < stride; i += channels) {
                     int temp = line[i];
                     line[i] = line[i + 2];
                     line[i + 2] = temp;
                 }
             }
-        }
-        // 16bits image?
-        else if (bits == 16) {
+        } else if (bits == 16) {
             unsigned short pixels = 0;
-            int r = 0, g = 0, b = 0;
-
-            // we force 3 channel
-            channels = 3;
-            stride = channels * width;
+            int channels = 3;
+            int stride = channels * width;
             delete[] datas;
             datas = new unsigned char[stride * height];
 
             // we load pixel by pixel
-            for (int i = 0; i < width * height; i++) {
-                // lecture du pixel courant
+            for (int idx = 0; idx < width * height; idx++) {
                 fread(&pixels, sizeof(unsigned short), 1, pFile);
 
-                // 16 bit to 24 bits via masking
-                b = (pixels & 0x1f) << 3;
-                g = ((pixels >> 5) & 0x1f) << 3;
-                r = ((pixels >> 10) & 0x1f) << 3;
+                int b = (pixels & 0x1f) << 3;
+                int g = ((pixels >> 5) & 0x1f) << 3;
+                int r = ((pixels >> 10) & 0x1f) << 3;
 
-                // swap and store color in RGB order
-                datas[i * 3 + 0] = r;
-                datas[i * 3 + 1] = g;
-                datas[i * 3 + 2] = b;
+                datas[idx * 3 + 0] = r;
+                datas[idx * 3 + 1] = g;
+                datas[idx * 3 + 2] = b;
             }
-        }
-        // unknown format
-        else {
-            // log_printf("impossible de lire le fichier TGA %s : format de pixel inconnu\n", LOG_DEVELOPER|LOG_WARNING,
-            // filepath);
+        } else {
+            fclose(pFile);
             return false;
         }
-    } else  // RLE compressed TGA
-    {
+    } else {
+        // RLE compressed TGA
         unsigned char rleID = 0;
         int colorsRead = 0;
-        channels = bits / 8;
-        stride = channels * width;
+        int channels = bits / 8;
+        int stride = channels * width;
+        int pixelCount = 0;
 
         delete[] datas;
         datas = new unsigned char[stride * height];
-        // temp tab
         unsigned char* colors = new unsigned char[channels];
 
-        // loading
-        while (i < width * height) {
-            // color count
+        while (pixelCount < width * height) {
             fread(&rleID, sizeof(unsigned char), 1, pFile);
 
-            // not compressed data?
             if (rleID < 128) {
-                // read next color
                 rleID++;
-
-                // read all uncompressed datas
                 while (rleID) {
                     fread(colors, sizeof(unsigned char) * channels, 1, pFile);
 
@@ -152,31 +129,24 @@ bool ImageTGA::load(const char* filepath) {
                     datas[colorsRead + 1] = colors[1];
                     datas[colorsRead + 2] = colors[0];
 
-                    // 32 bit per pixel? add alpha channel
                     if (bits == 32) datas[colorsRead + 3] = colors[3];
 
-                    i++;
+                    pixelCount++;
                     rleID--;
                     colorsRead += channels;
                 }
-            }
-            // compressed data
-            else {
-                // substract 127 to know number of color
+            } else {
                 rleID -= 127;
-
                 fread(colors, sizeof(unsigned char) * channels, 1, pFile);
 
-                // read same pixel rleID times
                 while (rleID) {
                     datas[colorsRead + 0] = colors[2];
                     datas[colorsRead + 1] = colors[1];
                     datas[colorsRead + 2] = colors[0];
 
-                    // 32 bit per pixel? add alpha channel
                     if (bits == 32) datas[colorsRead + 3] = colors[3];
 
-                    i++;
+                    pixelCount++;
                     rleID--;
                     colorsRead += channels;
                 }
@@ -186,7 +156,6 @@ bool ImageTGA::load(const char* filepath) {
         delete[] colors;
     }
 
-    // close file
     fclose(pFile);
 
     this->format = GL_RGB;

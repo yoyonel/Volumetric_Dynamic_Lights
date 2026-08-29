@@ -64,7 +64,7 @@ class GPUShader {
      *
      * @param shaderType : this shader type
      */
-    GPUShader(ShaderType shaderType);
+    explicit GPUShader(ShaderType shaderType);
     /**
      *	Destructor
      */

@@ -5,7 +5,7 @@
 #include <cstring>
 #endif
 
-Texture2D::Texture2D() : Texture() {
+Texture2D::Texture2D() : Texture(), useAlphaTexture(false) {
     this->target = GL_TEXTURE_2D;
 
     // for alpha channel generation
@@ -15,7 +15,16 @@ Texture2D::Texture2D() : Texture() {
     this->noAlphaValue = 255;
 }
 
-Texture2D::Texture2D(Texture2D&) {}
+Texture2D::Texture2D(Texture2D& other)
+    : Texture(other),
+      generateAlpha(other.generateAlpha),
+      alphaColor_r(other.alphaColor_r),
+      alphaColor_g(other.alphaColor_g),
+      alphaColor_b(other.alphaColor_b),
+      alphaValue(other.alphaValue),
+      noAlphaValue(other.noAlphaValue),
+      useAlphaTexture(other.useAlphaTexture),
+      alphaTexturePath(other.alphaTexturePath) {}
 
 Texture2D::~Texture2D() {
     // we delete texture from the video memory
@@ -45,10 +54,6 @@ bool Texture2D::genTexture(const char* name, const char* path) {
 }
 
 void Texture2D::loadInVideoMem() {
-    unsigned int finalWidth;
-    unsigned int finalHeight;
-    unsigned int finalWidthAlpha;
-    unsigned int finalHeightAlpha;
     GLubyte* scaledImage = NULL;
     GLubyte* scaledImageAlpha = NULL;
     // GLubyte* alphaImage = NULL;
@@ -67,10 +72,10 @@ void Texture2D::loadInVideoMem() {
 
     // alpha texture loading if needed
     if (this->useAlphaTexture) {
-        const char* pc = alphaTexturePath.c_str() + strlen(alphaTexturePath.c_str()) - 3;
-        if (strcmp(pc, "bmp") == 0)
+        const char* pcAlpha = alphaTexturePath.c_str() + strlen(alphaTexturePath.c_str()) - 3;
+        if (strcmp(pcAlpha, "bmp") == 0)
             imgAlpha = new ImageBMP();
-        else if (strcmp(pc, "tga") == 0)
+        else if (strcmp(pcAlpha, "tga") == 0)
             imgAlpha = new ImageTGA();
     }
 
@@ -91,10 +96,10 @@ void Texture2D::loadInVideoMem() {
         //
         // we scale image for wished quality
         //
-        finalWidth = img->getWidth();
-        finalHeight = img->getHeight();
-        finalWidthAlpha = img->getWidth();
-        finalHeightAlpha = img->getHeight();
+        unsigned int finalWidth = img->getWidth();
+        unsigned int finalHeight = img->getHeight();
+        unsigned int finalWidthAlpha = img->getWidth();
+        unsigned int finalHeightAlpha = img->getHeight();
         if (quality > 0) {
             for (int i = 0; i < quality; i++) {
                 finalWidth /= 2;

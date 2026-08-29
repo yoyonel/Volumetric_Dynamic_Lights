@@ -304,7 +304,7 @@ unsigned int FrameBufferObject::getHeight() const {
     return this->height;
 }
 
-void FrameBufferObject::saveToDisk(const unsigned int colorBufferNum, char* filepath) const {
+void FrameBufferObject::saveToDisk(const unsigned int colorBufferNum, const char* filepath) const {
     if (this->nbColorAttachement > 0 && (int)colorBufferNum < this->nbColorAttachement) {
         ImageBMP::TextureToDisk(filepath, GL_TEXTURE_2D, this->colorTextures[colorBufferNum]);
     }

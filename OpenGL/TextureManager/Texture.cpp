@@ -16,11 +16,30 @@ Texture::Texture() {
     this->textureAnisotropy = 1;
 
     this->quality = 0;
-    this->heigth = this->width = this->heigth = 0;
+    this->width = this->heigth = this->depth = 0;
 
     this->lockedAttrib = this->lockedInMem = this->loaded = this->loadedInVideoMem = false;
 }
-Texture::Texture(Texture&) {}
+Texture::Texture(Texture& other)
+    : name(other.name),
+      path(other.path),
+      id(0),
+      target(other.target),
+      internalFormat(other.internalFormat),
+      textureWrapS(other.textureWrapS),
+      textureWrapT(other.textureWrapT),
+      textureWrapR(other.textureWrapR),
+      textureMinFilter(other.textureMinFilter),
+      textureMagFilter(other.textureMagFilter),
+      textureAnisotropy(other.textureAnisotropy),
+      quality(other.quality),
+      width(other.width),
+      heigth(other.heigth),
+      depth(other.depth),
+      lockedAttrib(other.lockedAttrib),
+      lockedInMem(other.lockedInMem),
+      loaded(other.loaded),
+      loadedInVideoMem(false) {}
 Texture::~Texture() {
     this->unload(true);
 }

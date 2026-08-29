@@ -5,7 +5,7 @@
 #include <cstdio>
 #endif
 
-ImageBMP::ImageBMP() : Image() {
+ImageBMP::ImageBMP() : Image(), bmph{} {
     datas = NULL;
 }
 
@@ -51,9 +51,8 @@ bool ImageBMP::load(const char* filepath) {
                       f);
 
                 // swap component to have RGB order
-                unsigned char tmp;
                 for (unsigned int i = 0; i < (unsigned int)bmph.biWidth * (unsigned int)bmph.biHeight * 3; i += 3) {
-                    tmp = datas[i];
+                    unsigned char tmp = datas[i];
                     datas[i] = datas[i + 2];
                     datas[i + 2] = tmp;
                 }
@@ -88,7 +87,7 @@ void ImageBMP::setBPP(int newBpp) {
     bmph.biBitCount = newBpp;
 }
 
-bool ImageBMP::captureAndSaveToDisk(char* filePath, int x, int y, int width, int height) {
+bool ImageBMP::captureAndSaveToDisk(const char* filePath, int x, int y, int width, int height) {
     FILE* f = fopen(filePath, "wb");
     if (f != NULL) {
         BMPHeader bmph;
