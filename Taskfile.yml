@@ -47,6 +47,7 @@ tasks:
         --suppress=unusedFunction
         --suppress=useInitializationList
         --suppress=preprocessorErrorDirective
+        --suppress=normalCheckLevelMaxBranches
         --suppress="*:deps/*"
         --error-exitcode=0
         --language=c++
