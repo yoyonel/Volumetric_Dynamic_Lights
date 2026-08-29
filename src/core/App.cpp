@@ -1,7 +1,4 @@
-//
-//  main.cpp
-//  Volumetric Dynamic Lights - Modernized & Modular Architecture
-//
+#include "core/App.h"
 
 #include <chrono>
 #include <cstdio>
@@ -21,29 +18,50 @@
 #include <glut/glut.h>
 #endif
 
-#include "AppUI.h"
-#include "Camera3D.h"
-#include "Config.h"
-#include "PipelineRenderer.h"
-#include "Scene.h"
 #include "imgui.h"
 #include "imgui_impl_glut.h"
 
-// Camera
-Camera3D gCamera;
+static void glutDisplayWrapper() {
+    App::getInstance().display();
+}
+static void glutReshapeWrapper(int w, int h) {
+    App::getInstance().reshape(w, h);
+}
+static void glutIdleWrapper() {
+    App::getInstance().idle();
+}
+static void glutKeyboardDownWrapper(unsigned char key, int x, int y) {
+    App::getInstance().keyboardDown(key, x, y);
+}
+static void glutKeyboardUpWrapper(unsigned char key, int x, int y) {
+    App::getInstance().keyboardUp(key, x, y);
+}
+static void glutSpecialWrapper(int key, int x, int y) {
+    App::getInstance().keyboardSpecial(key, x, y);
+}
+static void glutSpecialUpWrapper(int key, int x, int y) {
+    App::getInstance().keyboardSpecialUp(key, x, y);
+}
+static void glutMouseButtonWrapper(int button, int state, int x, int y) {
+    App::getInstance().mouseButton(button, state, x, y);
+}
+static void glutMouseMotionWrapper(int x, int y) {
+    App::getInstance().mouseMotion(x, y);
+}
+static void glutMousePassiveMotionWrapper(int x, int y) {
+    App::getInstance().mousePassiveMotion(x, y);
+}
+static void glutMouseWheelWrapper(int button, int dir, int x, int y) {
+    App::getInstance().mouseWheel(button, dir, x, y);
+}
+static void toggleFullscreenWrapper() {
+    App::getInstance().toggleFullscreen();
+}
 
-// FPS & Timing
-static float gCurrentFPS = 0.0f;
-static float gCurrentFrameTimeMs = 0.0f;
-static int gFrameCount = 0;
-static double gAccumTime = 0.0;
-static float gFrameTimeHistory[120] = {0};
-static int gFrameTimeOffset = 0;
-static auto gLastTime = std::chrono::high_resolution_clock::now();
-static float gTotalTime = 0.0f;
-static bool gHistoryReset = true;
+App::App() = default;
+App::~App() = default;
 
-static void disableVSync() {
+void App::disableVSync() {
 #if defined(__linux__)
     typedef int (*PFNGLXSWAPINTERVALSGIPROC)(int);
     typedef int (*PFNGLXSWAPINTERVALMESAPROC)(int);
@@ -73,7 +91,7 @@ static void disableVSync() {
 #endif
 }
 
-static void toggleFullscreen() {
+void App::toggleFullscreen() {
     glFinish();
 
     gConfig.isFullscreen = !gConfig.isFullscreen;
@@ -102,75 +120,75 @@ static void toggleFullscreen() {
     disableVSync();
 }
 
-static void handleCameraMovementKey(unsigned char key, bool pressed) {
+void App::handleCameraMovementKey(unsigned char key, bool pressed) {
     if (gConfig.keyboardLayout == LAYOUT_AZERTY_FR) {
         switch (key) {
             case 'z':
             case 'Z':
-                gCamera.setForward(pressed);
+                m_camera.setForward(pressed);
                 break;
             case 's':
             case 'S':
-                gCamera.setBackward(pressed);
+                m_camera.setBackward(pressed);
                 break;
             case 'q':
             case 'Q':
-                gCamera.setLeft(pressed);
+                m_camera.setLeft(pressed);
                 break;
             case 'd':
             case 'D':
-                gCamera.setRight(pressed);
+                m_camera.setRight(pressed);
                 break;
             case 'a':
             case 'A':
-                gCamera.setUp(pressed);
+                m_camera.setUp(pressed);
                 break;
             case 'e':
             case 'E':
-                gCamera.setDown(pressed);
+                m_camera.setDown(pressed);
                 break;
             case ' ':
-                gCamera.setUp(pressed);
+                m_camera.setUp(pressed);
                 break;
         }
     } else {
         switch (key) {
             case 'w':
             case 'W':
-                gCamera.setForward(pressed);
+                m_camera.setForward(pressed);
                 break;
             case 's':
             case 'S':
-                gCamera.setBackward(pressed);
+                m_camera.setBackward(pressed);
                 break;
             case 'a':
             case 'A':
-                gCamera.setLeft(pressed);
+                m_camera.setLeft(pressed);
                 break;
             case 'd':
             case 'D':
-                gCamera.setRight(pressed);
+                m_camera.setRight(pressed);
                 break;
             case 'q':
             case 'Q':
-                gCamera.setUp(pressed);
+                m_camera.setUp(pressed);
                 break;
             case 'e':
             case 'E':
-                gCamera.setDown(pressed);
+                m_camera.setDown(pressed);
                 break;
             case ' ':
-                gCamera.setUp(pressed);
+                m_camera.setUp(pressed);
                 break;
         }
     }
 }
 
-void idle() {
+void App::idle() {
     glutPostRedisplay();
 }
 
-void reshape(int w, int h) {
+void App::reshape(int w, int h) {
     if (w <= 0) w = 1;
     if (h <= 0) h = 1;
 
@@ -183,7 +201,7 @@ void reshape(int w, int h) {
     disableVSync();
 }
 
-void display() {
+void App::display() {
     if (gConfig.resizePending) {
         gConfig.viewportWidth = gConfig.pendingWidth;
         gConfig.viewportHeight = gConfig.pendingHeight;
@@ -195,23 +213,24 @@ void display() {
         gConfig.resizePending = false;
     }
 
+    static auto sLastTime = std::chrono::high_resolution_clock::now();
     auto currentTime = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<float> elapsed = currentTime - gLastTime;
-    gLastTime = currentTime;
+    std::chrono::duration<float> elapsed = currentTime - sLastTime;
+    sLastTime = currentTime;
     float dt = std::min(elapsed.count(), 0.1f);
-    gTotalTime += dt;
+    m_totalTime += dt;
 
-    gCamera.update(dt);
+    m_camera.update(dt);
 
-    gAccumTime += dt;
-    gFrameCount++;
-    if (gAccumTime >= 0.25) {
-        gCurrentFPS = float(gFrameCount / gAccumTime);
-        gCurrentFrameTimeMs = float((gAccumTime / gFrameCount) * 1000.0);
-        gFrameTimeHistory[gFrameTimeOffset] = gCurrentFrameTimeMs;
-        gFrameTimeOffset = (gFrameTimeOffset + 1) % 120;
-        gAccumTime = 0.0;
-        gFrameCount = 0;
+    m_accumTime += dt;
+    m_frameCount++;
+    if (m_accumTime >= 0.25) {
+        m_currentFPS = float(m_frameCount / m_accumTime);
+        m_currentFrameTimeMs = float((m_accumTime / m_frameCount) * 1000.0);
+        m_frameTimeHistory[m_frameTimeOffset] = m_currentFrameTimeMs;
+        m_frameTimeOffset = (m_frameTimeOffset + 1) % 120;
+        m_accumTime = 0.0;
+        m_frameCount = 0;
     }
 
     if (gConfig.benchFrames > 0) {
@@ -219,13 +238,15 @@ void display() {
     }
 
     // Pipeline rendering
-    gPipelineRenderer.renderPipeline(gCamera, gPointLight, gTotalTime, dt, gConfig.viewportWidth,
-                                     gConfig.viewportHeight, gHistoryReset, gConfig.shadowCache,
+    gPipelineRenderer.renderPipeline(m_camera, gPointLight, m_totalTime, dt, gConfig.viewportWidth,
+                                     gConfig.viewportHeight, m_historyReset, gConfig.shadowCache,
                                      gConfig.shadowTimeSliceMode);
 
     // Dear ImGui UI rendering
-    AppUI::render(gConfig, gPointLight, gPipelineRenderer, gCamera, gCurrentFPS, gCurrentFrameTimeMs, gFrameTimeHistory,
-                  gFrameTimeOffset, toggleFullscreen);
+    if (gConfig.showUI || gConfig.showHUD) {
+        AppUI::render(gConfig, gPointLight, gPipelineRenderer, m_camera, m_currentFPS, m_currentFrameTimeMs,
+                      m_frameTimeHistory, m_frameTimeOffset, toggleFullscreenWrapper);
+    }
 
     // Single-frame Dump for Golden Verification
     if (!gConfig.dumpFramePath.empty() && gConfig.benchFrames > 0 &&
@@ -255,54 +276,54 @@ void display() {
     }
 }
 
-void mouseMotion(int x, int y) {
+void App::mouseMotion(int x, int y) {
     ImGui_ImplGLUT_MotionFunc(x, y);
     const ImGuiIO& io = ImGui::GetIO();
-    if (gCamera.isGrabbed) {
+    if (m_camera.isGrabbed) {
         int centerX = gConfig.viewportWidth / 2;
         int centerY = gConfig.viewportHeight / 2;
         if (x == centerX && y == centerY) return;
         float dx = float(x - centerX);
         float dy = float(y - centerY);
-        gCamera.processMouseDelta(dx, dy);
+        m_camera.processMouseDelta(dx, dy);
         glutWarpPointer(centerX, centerY);
     } else if (!io.WantCaptureMouse) {
-        gCamera.onMouseMove(x, y);
+        m_camera.onMouseMove(x, y);
     }
 }
 
-void mousePassiveMotion(int x, int y) {
+void App::mousePassiveMotion(int x, int y) {
     ImGui_ImplGLUT_MotionFunc(x, y);
-    if (gCamera.isGrabbed) {
+    if (m_camera.isGrabbed) {
         int centerX = gConfig.viewportWidth / 2;
         int centerY = gConfig.viewportHeight / 2;
         if (x == centerX && y == centerY) return;
         float dx = float(x - centerX);
         float dy = float(y - centerY);
-        gCamera.processMouseDelta(dx, dy);
+        m_camera.processMouseDelta(dx, dy);
         glutWarpPointer(centerX, centerY);
     }
 }
 
-void mouseButton(int button, int state, int x, int y) {
+void App::mouseButton(int button, int state, int x, int y) {
     ImGui_ImplGLUT_MouseFunc(button, state, x, y);
     const ImGuiIO& io = ImGui::GetIO();
     if (!io.WantCaptureMouse) {
-        gCamera.onMouseButton(button, state, x, y);
+        m_camera.onMouseButton(button, state, x, y);
     }
 }
 
-void mouseWheel(int button, int dir, int x, int y) {
+void App::mouseWheel(int button, int dir, int x, int y) {
     (void)button;
     (void)x;
     (void)y;
     const ImGuiIO& io = ImGui::GetIO();
     if (!io.WantCaptureMouse) {
-        gCamera.onMouseWheel(dir);
+        m_camera.onMouseWheel(dir);
     }
 }
 
-void keyboardSpecial(int key, int x, int y) {
+void App::keyboardSpecial(int key, int x, int y) {
     ImGui_ImplGLUT_SpecialFunc(key, x, y);
     switch (key) {
         case GLUT_KEY_F11:
@@ -314,11 +335,11 @@ void keyboardSpecial(int key, int x, int y) {
     }
 }
 
-void keyboardSpecialUp(int key, int x, int y) {
+void App::keyboardSpecialUp(int key, int x, int y) {
     ImGui_ImplGLUT_SpecialUpFunc(key, x, y);
 }
 
-void keyboardDown(unsigned char key, int x, int y) {
+void App::keyboardDown(unsigned char key, int x, int y) {
     ImGui_ImplGLUT_KeyboardFunc(key, x, y);
     const ImGuiIO& io = ImGui::GetIO();
 
@@ -357,7 +378,7 @@ void keyboardDown(unsigned char key, int x, int y) {
     switch (key) {
         case 'c':
         case 'C':
-            gCamera.toggleGrab();
+            m_camera.toggleGrab();
             break;
         case 't':
         case 'T':
@@ -382,12 +403,12 @@ void keyboardDown(unsigned char key, int x, int y) {
     }
 }
 
-void keyboardUp(unsigned char key, int x, int y) {
+void App::keyboardUp(unsigned char key, int x, int y) {
     ImGui_ImplGLUT_KeyboardUpFunc(key, x, y);
     handleCameraMovementKey(key, false);
 }
 
-int main(int argc, char* argv[]) {
+int App::run(int argc, char* argv[]) {
     gConfig.parseCommandLine(argc, argv);
 
     // Disable VSync and enable GPU performance enhancements
@@ -411,17 +432,17 @@ int main(int argc, char* argv[]) {
     AppUI::init();
 
     // Register Callbacks
-    glutReshapeFunc(reshape);
-    glutDisplayFunc(display);
-    glutIdleFunc(idle);
-    glutSpecialFunc(keyboardSpecial);
-    glutSpecialUpFunc(keyboardSpecialUp);
-    glutKeyboardFunc(keyboardDown);
-    glutKeyboardUpFunc(keyboardUp);
-    glutMotionFunc(mouseMotion);
-    glutPassiveMotionFunc(mousePassiveMotion);
-    glutMouseFunc(mouseButton);
-    glutMouseWheelFunc(mouseWheel);
+    glutReshapeFunc(glutReshapeWrapper);
+    glutDisplayFunc(glutDisplayWrapper);
+    glutIdleFunc(glutIdleWrapper);
+    glutSpecialFunc(glutSpecialWrapper);
+    glutSpecialUpFunc(glutSpecialUpWrapper);
+    glutKeyboardFunc(glutKeyboardDownWrapper);
+    glutKeyboardUpFunc(glutKeyboardUpWrapper);
+    glutMotionFunc(glutMouseMotionWrapper);
+    glutPassiveMotionFunc(glutMousePassiveMotionWrapper);
+    glutMouseFunc(glutMouseButtonWrapper);
+    glutMouseWheelFunc(glutMouseWheelWrapper);
 
     gPipelineRenderer.init();
     gPipelineRenderer.useTemporalUpsampling = gConfig.useTAA ? 2 : 0;
@@ -431,8 +452,7 @@ int main(int argc, char* argv[]) {
     gPipelineRenderer.createFBOs(gConfig.viewportWidth, gConfig.viewportHeight, gConfig.resolutionDivider);
     gPipelineRenderer.rebuildCubeShadow(256);
 
-    gCamera.reset(Vector3(-4.0f, 1.0f, 3.0f), 0.0f, 0.0f);
-    gLastTime = std::chrono::high_resolution_clock::now();
+    m_camera.reset(Vector3(-4.0f, 1.0f, 3.0f), 0.0f, 0.0f);
 
     if (gConfig.startFullscreen) {
         toggleFullscreen();
