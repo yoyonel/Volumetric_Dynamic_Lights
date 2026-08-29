@@ -238,9 +238,15 @@ void App::display() {
     }
 
     // Pipeline rendering
-    gPipelineRenderer.renderPipeline(m_camera, gPointLight, m_totalTime, dt, gConfig.viewportWidth,
-                                     gConfig.viewportHeight, m_historyReset, gConfig.shadowCache,
-                                     gConfig.shadowTimeSliceMode);
+    FrameRenderParams renderParams{m_camera,
+                                   gPointLight,
+                                   m_totalTime,
+                                   dt,
+                                   {gConfig.viewportWidth, gConfig.viewportHeight},
+                                   m_historyReset,
+                                   gConfig.shadowCache,
+                                   gConfig.shadowTimeSliceMode};
+    gPipelineRenderer.renderPipeline(renderParams);
 
     // Dear ImGui UI rendering
     if (gConfig.showUI || gConfig.showHUD) {

@@ -23,50 +23,32 @@ PipelineRenderer::~PipelineRenderer() {
 bool PipelineRenderer::captureScreenshotPNG(const char* filepath, int width, int height) {
     std::vector<unsigned char> pixels(size_t(width) * size_t(height) * 3);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadBuffer(GL_BACK);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-    stbi_flip_vertically_on_write(1);
-    int success = stbi_write_png(filepath, width, height, 3, pixels.data(), width * 3);
-    return success != 0;
+
+    std::vector<unsigned char> flipped(size_t(width) * size_t(height) * 3);
+    for (int y = 0; y < height; ++y) {
+        int srcRow = height - 1 - y;
+        memcpy(&flipped[size_t(y) * size_t(width) * 3], &pixels[size_t(srcRow) * size_t(width) * 3], size_t(width) * 3);
+    }
+
+    return stbi_write_png(filepath, width, height, 3, flipped.data(), width * 3) != 0;
 }
 
 bool PipelineRenderer::dumpTexturePNG(const char* filepath, GLuint texId, int width, int height) {
-    if (!texId || width <= 0 || height <= 0) return false;
     std::vector<unsigned char> pixels(size_t(width) * size_t(height) * 3);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glBindTexture(GL_TEXTURE_2D, texId);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
     glBindTexture(GL_TEXTURE_2D, 0);
-    stbi_flip_vertically_on_write(1);
-    int success = stbi_write_png(filepath, width, height, 3, pixels.data(), width * 3);
-    return success != 0;
-}
 
-void PipelineRenderer::rebuildCubeShadow(unsigned int res) {
-    if (cubeShadow) {
-        delete cubeShadow;
+    std::vector<unsigned char> flipped(size_t(width) * size_t(height) * 3);
+    for (int y = 0; y < height; ++y) {
+        int srcRow = height - 1 - y;
+        memcpy(&flipped[size_t(y) * size_t(width) * 3], &pixels[size_t(srcRow) * size_t(width) * 3], size_t(width) * 3);
     }
-    cubeShadow = new CubeBufferObject(res, res, false, GL_RGBA8);
-}
 
-void PipelineRenderer::releaseFBOs() {
-    if (lpMainFBO) {
-        delete lpMainFBO;
-        lpMainFBO = nullptr;
-    }
-    for (int i = 0; i < 2; ++i) {
-        if (lpVolumetricFBO[i]) {
-            delete lpVolumetricFBO[i];
-            lpVolumetricFBO[i] = nullptr;
-        }
-        if (lpHalfResDepthFBO[i]) {
-            delete lpHalfResDepthFBO[i];
-            lpHalfResDepthFBO[i] = nullptr;
-        }
-    }
-    if (lpTempHalfResColorFBO) {
-        delete lpTempHalfResColorFBO;
-        lpTempHalfResColorFBO = nullptr;
-    }
+    return stbi_write_png(filepath, width, height, 3, flipped.data(), width * 3) != 0;
 }
 
 void PipelineRenderer::createFBOs(int w, int h, int resDiv) {
@@ -80,7 +62,8 @@ void PipelineRenderer::createFBOs(int w, int h, int resDiv) {
     const unsigned int colorBufferFilterNearest = GL_NEAREST;
     const unsigned int halfResDepthFormat = depthAsRGBA ? colorBufferInternalFormatRGBA8 : colorBufferInternalFormat16F;
 
-    lpMainFBO = new FrameBufferObject(w, h, 1, &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
+    lpMainFBO = new FrameBufferObject(static_cast<unsigned int>(w), static_cast<unsigned int>(h), 1,
+                                      &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
                                       &colorBufferFilterNearest, &colorBufferFilterNearest, FBO_DepthBufferType_TEXTURE,
                                       GL_NEAREST, GL_NEAREST);
     int resolutionDiv = resDiv;
@@ -90,11 +73,13 @@ void PipelineRenderer::createFBOs(int w, int h, int resDiv) {
 
     for (int i = 0; i < 2; ++i) {
         lpVolumetricFBO[i] =
-            new FrameBufferObject(volW, volH, 1, &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
+            new FrameBufferObject(static_cast<unsigned int>(volW), static_cast<unsigned int>(volH), 1,
+                                  &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
                                   &colorBufferFilterLinear, &colorBufferFilterLinear, FBO_DepthBufferType_NONE);
-        lpHalfResDepthFBO[i] = new FrameBufferObject(
-            volW, volH, 1, &halfResDepthFormat, &colorBufferSWRAP, &colorBufferTWRAP, &colorBufferFilterNearest,
-            &colorBufferFilterNearest, FBO_DepthBufferType_NONE, GL_NEAREST, GL_NEAREST);
+        lpHalfResDepthFBO[i] =
+            new FrameBufferObject(static_cast<unsigned int>(volW), static_cast<unsigned int>(volH), 1,
+                                  &halfResDepthFormat, &colorBufferSWRAP, &colorBufferTWRAP, &colorBufferFilterNearest,
+                                  &colorBufferFilterNearest, FBO_DepthBufferType_NONE, GL_NEAREST, GL_NEAREST);
 
         lpVolumetricFBO[i]->enableRenderToColorAndDepth(0);
         glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -104,7 +89,8 @@ void PipelineRenderer::createFBOs(int w, int h, int resDiv) {
         glClear(GL_COLOR_BUFFER_BIT);
     }
     lpTempHalfResColorFBO =
-        new FrameBufferObject(volW, volH, 1, &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
+        new FrameBufferObject(static_cast<unsigned int>(volW), static_cast<unsigned int>(volH), 1,
+                              &colorBufferInternalFormat16F, &colorBufferSWRAP, &colorBufferTWRAP,
                               &colorBufferFilterLinear, &colorBufferFilterNearest, FBO_DepthBufferType_NONE);
     lpTempHalfResColorFBO->enableRenderToColorAndDepth(0);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -113,40 +99,47 @@ void PipelineRenderer::createFBOs(int w, int h, int resDiv) {
     FrameBufferObject::disableRenderToColorDepth();
 }
 
-bool PipelineRenderer::init() {
-    glClearColor(0, 0, 0, 0);
-    glClearDepth(1.0);
-    glEnable(GL_CULL_FACE);
-    glFrontFace(GL_CCW);
-    glEnable(GL_DEPTH_TEST);
+void PipelineRenderer::releaseFBOs() {
+    delete lpMainFBO;
+    lpMainFBO = nullptr;
+    for (int i = 0; i < 2; ++i) {
+        delete lpVolumetricFBO[i];
+        lpVolumetricFBO[i] = nullptr;
+        delete lpHalfResDepthFBO[i];
+        lpHalfResDepthFBO[i] = nullptr;
+    }
+    delete lpTempHalfResColorFBO;
+    lpTempHalfResColorFBO = nullptr;
+}
 
+void PipelineRenderer::rebuildCubeShadow(unsigned int res) {
+    if (cubeShadow) {
+        delete cubeShadow;
+        cubeShadow = nullptr;
+    }
+    GLuint colorTexFormat = depthAsRGBA ? GL_RGBA8 : GL_RGBA16F_ARB;
+    cubeShadow = new CubeBufferObject(res, res, true, colorTexFormat);
+}
+
+bool PipelineRenderer::init() {
     glClientActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &giRenderedTexture);
     glBindTexture(GL_TEXTURE_2D, giRenderedTexture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    std::vector<GLubyte> gTexture(8 * 8 * 3);
-    for (int s = 0; s < 8; s++) {
-        for (int t = 0; t < 8; t++) {
-            int addr = (t * 8 + s) * 3;
-            if (s % 2) {
-                gTexture[addr] = 255 * (t % 5);
-                gTexture[addr + 1] = 255 * (t % 5);
-                gTexture[addr + 2] = 255 * (t % 5);
-            } else {
-                gTexture[addr] = 155 * (1 - t % 2) + 100;
-                gTexture[addr + 1] = 155 * (1 - t % 2) + 100;
-                gTexture[addr + 2] = 155 * (1 - t % 2) + 100;
-            }
-        }
-    }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 8, 8, 0, GL_RGB, GL_UNSIGNED_BYTE, gTexture.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+    std::vector<GLubyte> gRenderedTexture(3, 255);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, gRenderedTexture.data());
     glBindTexture(GL_TEXTURE_2D, 0);
 
+    glClientActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &giRedTexture);
     glBindTexture(GL_TEXTURE_2D, giRedTexture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
     std::vector<GLubyte> gRedTexture(3, 0);
     gRedTexture[1] = 255;
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, gRedTexture.data());
@@ -165,14 +158,16 @@ bool PipelineRenderer::init() {
     for (unsigned int s = 0; s < gu3dNoiseTextureSize; s++) {
         for (unsigned int t = 0; t < gu3dNoiseTextureSize; t++) {
             for (unsigned int r = 0; r < gu3dNoiseTextureSize; r++) {
-                int addr = r * gu3dNoiseTextureSize * gu3dNoiseTextureSize + t * gu3dNoiseTextureSize + s;
+                int addr =
+                    static_cast<int>(r * gu3dNoiseTextureSize * gu3dNoiseTextureSize + t * gu3dNoiseTextureSize + s);
                 float noise = rand01() * 0.9f + 0.1f;
-                GLubyte ubNoise = GLubyte(noise * 255.0f);
-                densityNoiseTexture[addr] = ubNoise;
+                GLubyte ubNoise = static_cast<GLubyte>(noise * 255.0f);
+                densityNoiseTexture[static_cast<size_t>(addr)] = ubNoise;
             }
         }
     }
-    glTexImage3D(GL_TEXTURE_3D, 0, GL_LUMINANCE8, gu3dNoiseTextureSize, gu3dNoiseTextureSize, gu3dNoiseTextureSize, 0,
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_LUMINANCE8, static_cast<GLsizei>(gu3dNoiseTextureSize),
+                 static_cast<GLsizei>(gu3dNoiseTextureSize), static_cast<GLsizei>(gu3dNoiseTextureSize), 0,
                  GL_LUMINANCE, GL_UNSIGNED_BYTE, densityNoiseTexture.data());
     glBindTexture(GL_TEXTURE_3D, 0);
 
@@ -187,14 +182,15 @@ bool PipelineRenderer::init() {
     std::vector<GLubyte> gRayMarchNoiseTex(gu2dNoiseTextureSize * gu2dNoiseTextureSize);
     for (unsigned int s = 0; s < gu2dNoiseTextureSize; s++) {
         for (unsigned int t = 0; t < gu2dNoiseTextureSize; t++) {
-            int addr = t * gu2dNoiseTextureSize + s;
+            int addr = static_cast<int>(t * gu2dNoiseTextureSize + s);
             float noise = rand01();
-            GLubyte ubNoise = GLubyte(noise * 255.0f);
-            gRayMarchNoiseTex[addr] = ubNoise;
+            GLubyte ubNoise = static_cast<GLubyte>(noise * 255.0f);
+            gRayMarchNoiseTex[static_cast<size_t>(addr)] = ubNoise;
         }
     }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8, gu2dNoiseTextureSize, gu2dNoiseTextureSize, 0, GL_LUMINANCE,
-                 GL_UNSIGNED_BYTE, gRayMarchNoiseTex.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8, static_cast<GLsizei>(gu2dNoiseTextureSize),
+                 static_cast<GLsizei>(gu2dNoiseTextureSize), 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
+                 gRayMarchNoiseTex.data());
     glBindTexture(GL_TEXTURE_2D, 0);
 
     auto shaderPath = [](const char* name) -> std::string {
@@ -335,10 +331,10 @@ void PipelineRenderer::shutdown() {
     }
 }
 
-void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, bool isDirty, bool isAnimated, bool shadowCache,
+void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, const PointLightState& light, bool shadowCache,
                                            int shadowTimeSliceMode) {
     bool updateShadow = true;
-    if (shadowCache && !isDirty && !isAnimated) {
+    if (shadowCache && !light.isDirty && !light.isAnimated) {
         updateShadow = false;
     }
 
@@ -355,7 +351,7 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, bool isDi
         int facesToRender[6];
         int numFaces = 6;
 
-        if (isDirty || !isAnimated || shadowTimeSliceMode == 0) {
+        if (light.isDirty || !light.isAnimated || shadowTimeSliceMode == 0) {
             numFaces = 6;
             for (int i = 0; i < 6; ++i) {
                 facesToRender[i] = i;
@@ -384,7 +380,7 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, bool isDi
 
         for (int i = 0; i < numFaces; i++) {
             int f = facesToRender[i];
-            CBO_Frustum cubeFace = CBO_Frustum(f);
+            CBO_Frustum cubeFace = static_cast<CBO_Frustum>(f);
 
             cubeShadow->clearFaceBuffer(cubeFace, true, true);
             cubeShadow->saveAndSetViewPort(cubeFace);
@@ -413,8 +409,8 @@ void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vec
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     gpupSurface->bindGPUProgram();
-    glUniform4fv(gpupSurface_lightPosRad, 1, lightPosRad.toFloatPtr());
-    glUniform4fv(gpupSurface_lightColor, 1, lightColor.toFloatPtr());
+    glUniform4fv(static_cast<GLint>(gpupSurface_lightPosRad), 1, lightPosRad.toFloatPtr());
+    glUniform4fv(static_cast<GLint>(gpupSurface_lightColor), 1, lightColor.toFloatPtr());
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
@@ -427,7 +423,8 @@ void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vec
     FrameBufferObject::disableRenderToColorDepth();
 }
 
-void PipelineRenderer::renderDepthDownsamplePass(const FrameBufferObject* curVolumDepthFBO) {
+void PipelineRenderer::renderDepthDownsamplePass() {
+    const FrameBufferObject* curVolumDepthFBO = getCurVolumDepthFBO();
     curVolumDepthFBO->enableRenderToColorAndDepth(0);
     curVolumDepthFBO->saveAndSetViewPort();
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -435,23 +432,22 @@ void PipelineRenderer::renderDepthDownsamplePass(const FrameBufferObject* curVol
     glActiveTextureARB(GL_TEXTURE0);
     lpMainFBO->bindDepthTexture();
     gpupDepthDownSample->bindGPUProgram();
-    gpupDepthDownSample->setTextureToUniform(gpupDepthDownSample_hiResDepthTex, 0);
-    const float depthDownSampleOffsetX = 0.5f / float(lpMainFBO->getWidth());
-    const float depthDownSampleOffsetY = 0.5f / float(lpMainFBO->getHeight());
+    GPUProgram::setTextureToUniform(gpupDepthDownSample_hiResDepthTex, 0);
+    const float depthDownSampleOffsetX = 0.5f / static_cast<float>(lpMainFBO->getWidth());
+    const float depthDownSampleOffsetY = 0.5f / static_cast<float>(lpMainFBO->getHeight());
     Vector4 depthDownSampleOffsets =
         Vector4(depthDownSampleOffsetX, depthDownSampleOffsetY, -depthDownSampleOffsetX, -depthDownSampleOffsetY);
-    glUniform4fv(gpupDepthDownSample_offsets, 1, depthDownSampleOffsets.toFloatPtr());
+    glUniform4fv(static_cast<GLint>(gpupDepthDownSample_offsets), 1, depthDownSampleOffsets.toFloatPtr());
     renderScreenQuad();
 
     curVolumDepthFBO->restoreViewPort();
     FrameBufferObject::disableRenderToColorDepth();
 }
 
-void PipelineRenderer::renderVolumetricLightPass(const FrameBufferObject* curVolumetricFBO,
-                                                 const FrameBufferObject* curVolumDepthFBO, const Matrix4& invVP,
-                                                 const Vector3& cameraPos, const Vector4& lightPosRad,
-                                                 const Vector4& lightColor, const Vector2& cubeShadowProjParam,
-                                                 float linearDepthProjectionA, float linearDepthProjectionB) {
+void PipelineRenderer::renderVolumetricLightPass(const VolumetricRaymarchParams& params) {
+    const FrameBufferObject* curVolumetricFBO = getCurVolumetricFBO();
+    const FrameBufferObject* curVolumDepthFBO = getCurVolumDepthFBO();
+
     curVolumetricFBO->enableRenderToColorAndDepth(0);
     curVolumetricFBO->saveAndSetViewPort();
     glClearColor(0.0f, 0.25f, 0.0f, 0.0f);
@@ -472,39 +468,43 @@ void PipelineRenderer::renderVolumetricLightPass(const FrameBufferObject* curVol
     lpMainFBO->bindDepthTexture();
 
     gpupVolumetricPointLight->bindGPUProgram();
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_viewDepthTex, 0);
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_virtualShadowCubeMapTex, 1);
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_shadowCubeMapIndirectionTex, 2);
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_halfDepthTex, 3);
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_noise3dTex, 4);
-    gpupVolumetricPointLight->setTextureToUniform(gpupVolumetricPointLight_noise2dTex, 5);
-    glUniformMatrix4fv(gpupVolumetricPointLight_invVP, 1, false, invVP.toFloatPtr());
-    glUniform3fv(gpupVolumetricPointLight_viewPos, 1, cameraPos.toFloatPtr());
-    Vector4 volRtSizeAndInv(float(curVolumetricFBO->getWidth()), float(curVolumetricFBO->getHeight()),
-                            1.0f / float(curVolumetricFBO->getWidth()), 1.0f / float(curVolumetricFBO->getHeight()));
-    glUniform4fv(gpupVolumetricPointLight_rtResolutionAndInv, 1, volRtSizeAndInv.toFloatPtr());
-    glUniform2f(gpupVolumetricPointLight_linearDepthParam, linearDepthProjectionA, linearDepthProjectionB);
-    glUniform4fv(gpupVolumetricPointLight_lightPosRad, 1, lightPosRad.toFloatPtr());
-    glUniform4fv(gpupVolumetricPointLight_lightColor, 1, lightColor.toFloatPtr());
-    glUniform2fv(gpupVolumetricPointLight_cubeShadowProjParam, 1, cubeShadowProjParam.toFloatPtr());
-    Vector4 noiseTexturesSize(gu2dNoiseTextureSize, gu3dNoiseTextureSize, 0.0f, 0.0f);
-    glUniform4fv(gpupVolumetricPointLight_noiseTexturesSize, 1, noiseTexturesSize.toFloatPtr());
-    unsigned int intNoiseOffsetX = rand01() * 128.0f * float(useTemporalNoise);
-    unsigned int intNoiseOffsetY = rand01() * 128.0f * float(useTemporalNoise);
-    Vector2 noiseOffset = Vector2(intNoiseOffsetX, intNoiseOffsetY);
-    glUniform2fv(gpupVolumetricPointLight_noiseOffset, 1, noiseOffset.toFloatPtr());
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_viewDepthTex, 0);
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_virtualShadowCubeMapTex, 1);
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_shadowCubeMapIndirectionTex, 2);
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_halfDepthTex, 3);
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise3dTex, 4);
+    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise2dTex, 5);
+    glUniformMatrix4fv(static_cast<GLint>(gpupVolumetricPointLight_invVP), 1, false, params.invVP.toFloatPtr());
+    glUniform3fv(static_cast<GLint>(gpupVolumetricPointLight_viewPos), 1, params.cameraPos.toFloatPtr());
+    Vector4 volRtSizeAndInv(static_cast<float>(curVolumetricFBO->getWidth()),
+                            static_cast<float>(curVolumetricFBO->getHeight()),
+                            1.0f / static_cast<float>(curVolumetricFBO->getWidth()),
+                            1.0f / static_cast<float>(curVolumetricFBO->getHeight()));
+    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_rtResolutionAndInv), 1, volRtSizeAndInv.toFloatPtr());
+    glUniform2f(static_cast<GLint>(gpupVolumetricPointLight_linearDepthParam), params.linearDepth.paramA,
+                params.linearDepth.paramB);
+    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightPosRad), 1, params.lightPosRad.toFloatPtr());
+    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightColor), 1, params.lightColor.toFloatPtr());
+    glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_cubeShadowProjParam), 1,
+                 params.cubeShadowProjParam.toFloatPtr());
+    Vector4 noiseTexturesSize(static_cast<float>(gu2dNoiseTextureSize), static_cast<float>(gu3dNoiseTextureSize), 0.0f,
+                              0.0f);
+    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_noiseTexturesSize), 1, noiseTexturesSize.toFloatPtr());
+    unsigned int intNoiseOffsetX = static_cast<unsigned int>(rand01() * 128.0f * (useTemporalNoise ? 1.0f : 0.0f));
+    unsigned int intNoiseOffsetY = static_cast<unsigned int>(rand01() * 128.0f * (useTemporalNoise ? 1.0f : 0.0f));
+    Vector2 noiseOffset = Vector2(static_cast<float>(intNoiseOffsetX), static_cast<float>(intNoiseOffsetY));
+    glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_noiseOffset), 1, noiseOffset.toFloatPtr());
     renderScreenQuad();
     GPUProgram::unbindGPUProgram();
     curVolumetricFBO->restoreViewPort();
     FrameBufferObject::disableRenderToColorDepth();
 }
 
-void PipelineRenderer::renderTemporalUpsamplingPass(const FrameBufferObject* curVolumetricFBO,
-                                                    const FrameBufferObject* curVolumDepthFBO, const Matrix4& invVP,
-                                                    const Vector3& cameraPos, float linearDepthProjectionA,
-                                                    float linearDepthProjectionB, float elapsedTime,
-                                                    bool historyReset) {
-    if (useTemporalUpsampling <= 0 || historyReset) return;
+void PipelineRenderer::renderTemporalUpsamplingPass(const TemporalUpsampleParams& params) {
+    if (useTemporalUpsampling <= 0 || params.historyReset) return;
+
+    const FrameBufferObject* curVolumetricFBO = getCurVolumetricFBO();
+    const FrameBufferObject* curVolumDepthFBO = getCurVolumDepthFBO();
 
     int prevVolumetricFboId = 1 - currentVolumetricFboId;
     const FrameBufferObject* prevVolumetricFBO = lpVolumetricFBO[prevVolumetricFboId];
@@ -515,7 +515,7 @@ void PipelineRenderer::renderTemporalUpsamplingPass(const FrameBufferObject* cur
         prevVolumetricFBO->bindColorTexture(0);
 
         gpupTemporalBlend->bindGPUProgram();
-        gpupTemporalBlend->setTextureToUniform(gpupTemporalBlend_texVolumetricPrevFrame, 0);
+        GPUProgram::setTextureToUniform(gpupTemporalBlend_texVolumetricPrevFrame, 0);
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -537,22 +537,23 @@ void PipelineRenderer::renderTemporalUpsamplingPass(const FrameBufferObject* cur
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 
         gpupTemporalUpsample->bindGPUProgram();
-        gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumetricPrevFrame, 0);
-        gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumDepthPrevFrame, 1);
-        gpupTemporalUpsample->setTextureToUniform(gpupTemporalUpsample_texVolumDepthCurrFrame, 2);
+        GPUProgram::setTextureToUniform(gpupTemporalUpsample_texVolumetricPrevFrame, 0);
+        GPUProgram::setTextureToUniform(gpupTemporalUpsample_texVolumDepthPrevFrame, 1);
+        GPUProgram::setTextureToUniform(gpupTemporalUpsample_texVolumDepthCurrFrame, 2);
 
-        glUniformMatrix4fv(gpupTemporalUpsample_invVP, 1, false, invVP.toFloatPtr());
-        glUniformMatrix4fv(gpupTemporalUpsample_prevInvVP, 1, false, gPrevInvVP.toFloatPtr());
-        glUniform3fv(gpupTemporalUpsample_viewPos, 1, cameraPos.toFloatPtr());
-        glUniform3fv(gpupTemporalUpsample_prevViewPos, 1, gPrevViewPos.toFloatPtr());
-        glUniform2f(gpupTemporalUpsample_linearDepthParam, linearDepthProjectionA, linearDepthProjectionB);
-        glUniformMatrix4fv(gpupTemporalUpsample_prevFrameVP, 1, false, gPrevVPMatrix.toFloatPtr());
+        glUniformMatrix4fv(static_cast<GLint>(gpupTemporalUpsample_invVP), 1, false, params.invVP.toFloatPtr());
+        glUniformMatrix4fv(static_cast<GLint>(gpupTemporalUpsample_prevInvVP), 1, false, gPrevInvVP.toFloatPtr());
+        glUniform3fv(static_cast<GLint>(gpupTemporalUpsample_viewPos), 1, params.cameraPos.toFloatPtr());
+        glUniform3fv(static_cast<GLint>(gpupTemporalUpsample_prevViewPos), 1, gPrevViewPos.toFloatPtr());
+        glUniform2f(static_cast<GLint>(gpupTemporalUpsample_linearDepthParam), params.linearDepth.paramA,
+                    params.linearDepth.paramB);
+        glUniformMatrix4fv(static_cast<GLint>(gpupTemporalUpsample_prevFrameVP), 1, false, gPrevVPMatrix.toFloatPtr());
 
         const float temporalUpSamplingBaseFrameTime = 1 / 30.0f;
-        const float timeBasedMaxContribution =
-            std::max(maxCurrentFrameContribution * (std::max(0.001f, elapsedTime) / temporalUpSamplingBaseFrameTime),
-                     maxCurrentFrameContribution);
-        glUniform1f(gpupTemporalUpsample_timeBasedMaxContribution, timeBasedMaxContribution);
+        const float timeBasedMaxContribution = std::max(
+            maxCurrentFrameContribution * (std::max(0.001f, params.elapsedTime) / temporalUpSamplingBaseFrameTime),
+            maxCurrentFrameContribution);
+        glUniform1f(static_cast<GLint>(gpupTemporalUpsample_timeBasedMaxContribution), timeBasedMaxContribution);
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_SRC_ALPHA);
@@ -575,8 +576,10 @@ void PipelineRenderer::renderTemporalUpsamplingPass(const FrameBufferObject* cur
     }
 }
 
-void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolumetricFBO,
-                                               const FrameBufferObject* curVolumDepthFBO) {
+void PipelineRenderer::renderBilateralBlurPass() {
+    const FrameBufferObject* curVolumetricFBO = getCurVolumetricFBO();
+    const FrameBufferObject* curVolumDepthFBO = getCurVolumDepthFBO();
+
     if (volumetricBlur == 1) {
         lpTempHalfResColorFBO->enableRenderToColorAndDepth(0);
         lpTempHalfResColorFBO->saveAndSetViewPort();
@@ -586,9 +589,9 @@ void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolum
         curVolumetricFBO->bindColorTexture(0);
         gpupBilatDirBlur->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(1.0f / float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
-            glUniform4fv(gpupBilatDirBlur_blurDirStep, 1, blurDirStep.toFloatPtr());
-            gpupBilatDirBlur->setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
+            Vector4 blurDirStep = Vector4(1.0f / static_cast<float>(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
+            glUniform4fv(static_cast<GLint>(gpupBilatDirBlur_blurDirStep), 1, blurDirStep.toFloatPtr());
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
         }
         renderScreenQuad();
         lpTempHalfResColorFBO->restoreViewPort();
@@ -602,9 +605,9 @@ void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolum
         lpTempHalfResColorFBO->bindColorTexture(0);
         gpupBilatDirBlur->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(0.0f, 1.0f / float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
-            glUniform4fv(gpupBilatDirBlur_blurDirStep, 1, blurDirStep.toFloatPtr());
-            gpupBilatDirBlur->setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
+            Vector4 blurDirStep = Vector4(0.0f, 1.0f / static_cast<float>(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
+            glUniform4fv(static_cast<GLint>(gpupBilatDirBlur_blurDirStep), 1, blurDirStep.toFloatPtr());
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur_textureSrc, 0);
         }
         renderScreenQuad();
         curVolumetricFBO->restoreViewPort();
@@ -618,10 +621,10 @@ void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolum
         curVolumetricFBO->bindColorTexture(0);
         gpupBilatDirBlur2->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(1.0f / float(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
-            glUniform4fv(gpupBilatDirBlur2_blurDirStep, 1, blurDirStep.toFloatPtr());
-            gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
-            gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
+            Vector4 blurDirStep = Vector4(1.0f / static_cast<float>(curVolumetricFBO->getWidth()), 0.0f, 0.0f, 0.0f);
+            glUniform4fv(static_cast<GLint>(gpupBilatDirBlur2_blurDirStep), 1, blurDirStep.toFloatPtr());
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
         }
         renderScreenQuad();
         lpTempHalfResColorFBO->restoreViewPort();
@@ -635,10 +638,10 @@ void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolum
         lpTempHalfResColorFBO->bindColorTexture(0);
         gpupBilatDirBlur2->bindGPUProgram();
         {
-            Vector4 blurDirStep = Vector4(0.0f, 1.0f / float(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
-            glUniform4fv(gpupBilatDirBlur2_blurDirStep, 1, blurDirStep.toFloatPtr());
-            gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
-            gpupBilatDirBlur2->setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
+            Vector4 blurDirStep = Vector4(0.0f, 1.0f / static_cast<float>(curVolumetricFBO->getHeight()), 0.0f, 0.0f);
+            glUniform4fv(static_cast<GLint>(gpupBilatDirBlur2_blurDirStep), 1, blurDirStep.toFloatPtr());
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur2_textureSrc, 0);
+            GPUProgram::setTextureToUniform(gpupBilatDirBlur2_textureDepth, 1);
         }
         renderScreenQuad();
         curVolumetricFBO->restoreViewPort();
@@ -646,21 +649,22 @@ void PipelineRenderer::renderBilateralBlurPass(const FrameBufferObject* curVolum
     }
 }
 
-void PipelineRenderer::renderCompositePass(const FrameBufferObject* curVolumetricFBO, int viewportWidth,
-                                           int viewportHeight) {
+void PipelineRenderer::renderCompositePass(ViewportDimension viewport) {
+    const FrameBufferObject* curVolumetricFBO = getCurVolumetricFBO();
+
     glDepthMask(GL_FALSE);
     glDepthFunc(GL_ALWAYS);
 
     glDrawBuffer(GL_BACK);
     glReadBuffer(GL_BACK);
-    glViewport(0, 0, (GLsizei)viewportWidth, (GLsizei)viewportHeight);
+    glViewport(0, 0, static_cast<GLsizei>(viewport.width), static_cast<GLsizei>(viewport.height));
     glActiveTextureARB(GL_TEXTURE1);
     curVolumetricFBO->bindColorTexture(0);
     glActiveTextureARB(GL_TEXTURE0);
     lpMainFBO->bindColorTexture(0);
     gpupComposite->bindGPUProgram();
-    gpupComposite->setTextureToUniform(gpupComposite_hdrLinTex, 0);
-    gpupComposite->setTextureToUniform(gpupComposite_hdrVolTex, 1);
+    GPUProgram::setTextureToUniform(gpupComposite_hdrLinTex, 0);
+    GPUProgram::setTextureToUniform(gpupComposite_hdrVolTex, 1);
     renderScreenQuad();
     GPUProgram::unbindGPUProgram();
 
@@ -668,17 +672,15 @@ void PipelineRenderer::renderCompositePass(const FrameBufferObject* curVolumetri
     glDepthFunc(GL_LESS);
 }
 
-void PipelineRenderer::renderPipeline(const Camera3D& camera, const PointLightState& light, float totalTime,
-                                      float elapsedTime, int viewportWidth, int viewportHeight, bool& historyReset,
-                                      bool shadowCache, int shadowTimeSliceMode) {
-    Vector4 lightPosRad = light.getPositionAndRadius(totalTime);
-    Vector4 lightColor = light.getColor();
+void PipelineRenderer::renderPipeline(const FrameRenderParams& params) {
+    const Vector4 lightPosRad = params.light.getPositionAndRadius(params.totalTime);
+    const Vector4 lightColor = params.light.getColor();
 
     const float mainViewNearDepth = 0.1f;
     const float mainViewFarDepth = 100.0f;
-    const float linearDepthProjectionA = mainViewFarDepth / (mainViewFarDepth - mainViewNearDepth);
-    const float linearDepthProjectionB =
-        (-mainViewFarDepth * mainViewNearDepth) / (mainViewFarDepth - mainViewNearDepth);
+    LinearDepthProjection linearDepth;
+    linearDepth.paramA = mainViewFarDepth / (mainViewFarDepth - mainViewNearDepth);
+    linearDepth.paramB = (-mainViewFarDepth * mainViewNearDepth) / (mainViewFarDepth - mainViewNearDepth);
 
     const float cubeShadowNear = 0.01f;
     const float cubeShadowFar = lightPosRad.w;
@@ -686,11 +688,12 @@ void PipelineRenderer::renderPipeline(const Camera3D& camera, const PointLightSt
     cubeShadowProjParam.y = cubeShadowFar / (cubeShadowFar - cubeShadowNear);
     cubeShadowProjParam.x = cubeShadowNear * cubeShadowProjParam.y;
 
-    Matrix4 lViewMatrix = camera.getViewMatrix();
+    const Matrix4 lViewMatrix = params.camera.getViewMatrix();
     Matrix4 lProjectionMatrix;
-    lProjectionMatrix.setPerspective(camera.fov, float(viewportWidth) / float(viewportHeight), mainViewNearDepth,
-                                     mainViewFarDepth);
-    Matrix4 lViewProjectionMatrix = lProjectionMatrix * lViewMatrix;
+    lProjectionMatrix.setPerspective(
+        params.camera.fov, static_cast<float>(params.viewport.width) / static_cast<float>(params.viewport.height),
+        mainViewNearDepth, mainViewFarDepth);
+    const Matrix4 lViewProjectionMatrix = lProjectionMatrix * lViewMatrix;
     Matrix4 invVP = lViewProjectionMatrix;
     invVP.inverse();
 
@@ -703,32 +706,31 @@ void PipelineRenderer::renderPipeline(const Camera3D& camera, const PointLightSt
     renderMainScenePass(lightPosRad, lightColor);
 
     // 2. Shadow Map Pass
-    renderShadowMapPass(lightPosRad, light.isDirty, light.isAnimated, shadowCache, shadowTimeSliceMode);
-
-    const FrameBufferObject* curVolumetricFBO = lpVolumetricFBO[currentVolumetricFboId];
-    const FrameBufferObject* curVolumDepthFBO = lpHalfResDepthFBO[currentVolumetricFboId];
+    renderShadowMapPass(lightPosRad, params.light, params.shadowCache, params.shadowTimeSliceMode);
 
     // 3. Depth Downsample Pass
-    renderDepthDownsamplePass(curVolumDepthFBO);
+    renderDepthDownsamplePass();
 
     // 4. Volumetric Light Raymarching Pass
-    renderVolumetricLightPass(curVolumetricFBO, curVolumDepthFBO, invVP, camera.getPosition(), lightPosRad, lightColor,
-                              cubeShadowProjParam, linearDepthProjectionA, linearDepthProjectionB);
+    VolumetricRaymarchParams rayParams{invVP,      params.camera.getPosition(), lightPosRad,
+                                       lightColor, cubeShadowProjParam,         linearDepth};
+    renderVolumetricLightPass(rayParams);
 
     // 5. Temporal Upsampling / Filter Pass
-    renderTemporalUpsamplingPass(curVolumetricFBO, curVolumDepthFBO, invVP, camera.getPosition(),
-                                 linearDepthProjectionA, linearDepthProjectionB, elapsedTime, historyReset);
+    TemporalUpsampleParams tempParams{invVP, params.camera.getPosition(), linearDepth, params.elapsedTime,
+                                      params.historyReset};
+    renderTemporalUpsamplingPass(tempParams);
 
     // 6. Bilateral Blur Pass
-    renderBilateralBlurPass(curVolumetricFBO, curVolumDepthFBO);
+    renderBilateralBlurPass();
 
     // 7. Composite Pass to Back Buffer
-    renderCompositePass(curVolumetricFBO, viewportWidth, viewportHeight);
+    renderCompositePass(params.viewport);
 
     // History tracking
     gPrevVPMatrix = lViewProjectionMatrix;
     gPrevInvVP = invVP;
-    gPrevViewPos = camera.getPosition();
+    gPrevViewPos = params.camera.getPosition();
     currentVolumetricFboId = 1 - currentVolumetricFboId;
-    historyReset = false;
+    params.historyReset = false;
 }

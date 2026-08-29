@@ -18,6 +18,44 @@
 #include "scene/Camera3D.h"
 #include "scene/Scene.h"
 
+struct ViewportDimension {
+    int width = 1280;
+    int height = 720;
+};
+
+struct LinearDepthProjection {
+    float paramA = 0.0f;
+    float paramB = 0.0f;
+};
+
+struct VolumetricRaymarchParams {
+    Matrix4 invVP;
+    Vector3 cameraPos;
+    Vector4 lightPosRad;
+    Vector4 lightColor;
+    Vector2 cubeShadowProjParam;
+    LinearDepthProjection linearDepth;
+};
+
+struct TemporalUpsampleParams {
+    Matrix4 invVP;
+    Vector3 cameraPos;
+    LinearDepthProjection linearDepth;
+    float elapsedTime = 0.0f;
+    bool historyReset = false;
+};
+
+struct FrameRenderParams {
+    const Camera3D& camera;
+    const PointLightState& light;
+    float totalTime = 0.0f;
+    float elapsedTime = 0.0f;
+    ViewportDimension viewport;
+    bool& historyReset;
+    bool shadowCache = true;
+    int shadowTimeSliceMode = 1;
+};
+
 class PipelineRenderer {
    public:
     PipelineRenderer();
@@ -30,9 +68,7 @@ class PipelineRenderer {
     void releaseFBOs();
     void rebuildCubeShadow(unsigned int res);
 
-    void renderPipeline(const Camera3D& camera, const PointLightState& light, float totalTime, float elapsedTime,
-                        int viewportWidth, int viewportHeight, bool& historyReset, bool shadowCache,
-                        int shadowTimeSliceMode);
+    void renderPipeline(const FrameRenderParams& params);
 
     static bool captureScreenshotPNG(const char* filepath, int width, int height);
     static bool dumpTexturePNG(const char* filepath, GLuint texId, int width, int height);
@@ -56,20 +92,17 @@ class PipelineRenderer {
     bool depthAsRGBA = false;
 
    private:
-    void renderShadowMapPass(const Vector4& lightPosRad, bool isDirty, bool isAnimated, bool shadowCache,
+    const FrameBufferObject* getCurVolumetricFBO() const { return lpVolumetricFBO[currentVolumetricFboId]; }
+    const FrameBufferObject* getCurVolumDepthFBO() const { return lpHalfResDepthFBO[currentVolumetricFboId]; }
+
+    void renderShadowMapPass(const Vector4& lightPosRad, const PointLightState& light, bool shadowCache,
                              int shadowTimeSliceMode);
     void renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor);
-    void renderDepthDownsamplePass(const FrameBufferObject* curVolumDepthFBO);
-    void renderVolumetricLightPass(const FrameBufferObject* curVolumetricFBO, const FrameBufferObject* curVolumDepthFBO,
-                                   const Matrix4& invVP, const Vector3& cameraPos, const Vector4& lightPosRad,
-                                   const Vector4& lightColor, const Vector2& cubeShadowProjParam,
-                                   float linearDepthProjectionA, float linearDepthProjectionB);
-    void renderTemporalUpsamplingPass(const FrameBufferObject* curVolumetricFBO,
-                                      const FrameBufferObject* curVolumDepthFBO, const Matrix4& invVP,
-                                      const Vector3& cameraPos, float linearDepthProjectionA,
-                                      float linearDepthProjectionB, float elapsedTime, bool historyReset);
-    void renderBilateralBlurPass(const FrameBufferObject* curVolumetricFBO, const FrameBufferObject* curVolumDepthFBO);
-    void renderCompositePass(const FrameBufferObject* curVolumetricFBO, int viewportWidth, int viewportHeight);
+    void renderDepthDownsamplePass();
+    void renderVolumetricLightPass(const VolumetricRaymarchParams& params);
+    void renderTemporalUpsamplingPass(const TemporalUpsampleParams& params);
+    void renderBilateralBlurPass();
+    void renderCompositePass(ViewportDimension viewport);
 
     // GPU Programs & Uniforms
     const GPUProgram* gpupSurface = nullptr;
