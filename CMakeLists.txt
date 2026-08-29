@@ -82,6 +82,7 @@ target_include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/OpenGL/TextureManager
     ${IMGUI_DIR}
     ${IMGUI_DIR}/backends
+    ${CMAKE_CURRENT_SOURCE_DIR}/deps/stb
 )
 
 # Copy Resources directory to build directory so shaders are found when running

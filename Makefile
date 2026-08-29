@@ -3,7 +3,7 @@ BUILD_DIR ?= build
 # High performance environment (No VSync, Multithreaded GL, Intel Iris GPU)
 ENV_PERF = vblank_mode=0 __GL_SYNC_TO_VBLANK=0 mesa_glthread=true
 
-.PHONY: all build run run-fs run-fast bench clean podman-build podman-run docker-build docker-run conan fmt lint check stats
+.PHONY: all build run run-fs run-fast bench stress-fullscreen stress-fullscreen-fast test-fullscreen-golden clean podman-build podman-run docker-build docker-run conan fmt lint check stats
 
 all: build
 
@@ -32,6 +32,19 @@ bench: build
 	@cd $(BUILD_DIR) && $(ENV_PERF) ./Volumetric_Dynamic_Lights --width 1920 --height 1200 --res-div 2 --shadow-cache 1 --bench 100
 	@echo "=== Benchmark 3: Ultra Performance (Quarter-Res + All Optimizations) ==="
 	@cd $(BUILD_DIR) && $(ENV_PERF) ./Volumetric_Dynamic_Lights --width 1920 --height 1200 --res-div 4 --shadow-cache 1 --bench 100
+
+# Stress test rapid window <-> fullscreen toggling (suckless-ogl pattern)
+stress-fullscreen: build
+	@chmod +x scripts/test_stress_fullscreen.sh
+	@./scripts/test_stress_fullscreen.sh $(BUILD_DIR)/Volumetric_Dynamic_Lights 50 40
+
+stress-fullscreen-fast: build
+	@chmod +x scripts/test_stress_fullscreen.sh
+	@./scripts/test_stress_fullscreen.sh $(BUILD_DIR)/Volumetric_Dynamic_Lights 50 40 "--res-div 4"
+
+# Golden reference frame verification across all targets (run, run-fs, run-fast)
+test-fullscreen-golden: build
+	@python3 scripts/test_stress_fullscreen_golden.py
 
 # Code quality & static analysis (Go-Task integration)
 fmt:

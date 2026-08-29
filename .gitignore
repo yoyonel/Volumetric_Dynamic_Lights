@@ -5,3 +5,7 @@ build/
 .cppcheck_cache/
 *.user
 .DS_Store
+imgui.ini
+*.log
+screenshot_*.png
+tests/captures/

@@ -172,9 +172,27 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
 }
 
 FrameBufferObject::~FrameBufferObject() {
+    if (this->fbo) {
+        glDeleteFramebuffersEXT(1, &this->fbo);
+        this->fbo = 0;
+    }
     if (this->nbColorAttachement > 0) {
-        delete[] this->colorTextures;
-        delete[] this->colorMinificationFiltering;
+        if (this->colorTextures) {
+            glDeleteTextures(this->nbColorAttachement, this->colorTextures);
+            delete[] this->colorTextures;
+            this->colorTextures = NULL;
+        }
+        if (this->colorMinificationFiltering) {
+            delete[] this->colorMinificationFiltering;
+            this->colorMinificationFiltering = NULL;
+        }
+    }
+    if (this->depthType == FBO_DepthBufferType_TEXTURE && this->depthID) {
+        glDeleteTextures(1, &this->depthID);
+        this->depthID = 0;
+    } else if (this->depthType == FBO_DepthBufferType_RENDERTARGET && this->depthID) {
+        glDeleteRenderbuffersEXT(1, &this->depthID);
+        this->depthID = 0;
     }
 }
 
@@ -189,6 +207,13 @@ const GLint FrameBufferObject::getMaxBufferSize() {
     GLint maxSize = 0;
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE_EXT, &maxSize);
     return maxSize;
+}
+
+GLuint FrameBufferObject::getColorTexture(unsigned int index) const {
+    if (this->colorTextures && (int)index < this->nbColorAttachement) {
+        return this->colorTextures[index];
+    }
+    return 0;
 }
 
 void FrameBufferObject::enableRenderToColorAndDepth(const unsigned int colorBufferNum) const {
@@ -215,6 +240,8 @@ void FrameBufferObject::enableRenderToColorAndDepth_MRT(const GLuint numBuffers,
 
 void FrameBufferObject::disableRenderToColorDepth() {
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+    glDrawBuffer(GL_BACK);
+    glReadBuffer(GL_BACK);
 }
 
 void FrameBufferObject::saveAndSetViewPort() const {

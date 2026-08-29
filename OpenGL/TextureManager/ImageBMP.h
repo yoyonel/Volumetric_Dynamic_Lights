@@ -14,11 +14,13 @@
 #include <glut/glut.h>
 #endif
 
+#include <stdint.h>
+
 #include "Image.h"
 
-#define BMP_DWORD unsigned long
-#define BMP_BYTE unsigned char
-#define BMP_WORD unsigned short
+#define BMP_DWORD uint32_t
+#define BMP_BYTE uint8_t
+#define BMP_WORD uint16_t
 
 /**
  * Header structure of a BMP file

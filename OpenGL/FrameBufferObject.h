@@ -135,6 +135,11 @@ class FrameBufferObject {
     unsigned int getHeight() const;
 
     /**
+     * @return the texture ID of the given color attachment
+     */
+    GLuint getColorTexture(unsigned int index = 0) const;
+
+    /**
      *	@return the maximum number of color texture attachement
      */
     static const GLint getMaxColorAttachments();
