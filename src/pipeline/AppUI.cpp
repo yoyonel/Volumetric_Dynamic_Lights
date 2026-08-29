@@ -1,0 +1,212 @@
+#include "pipeline/AppUI.h"
+
+#include "imgui.h"
+#include "imgui_impl_glut.h"
+#include "imgui_impl_opengl2.h"
+
+namespace AppUI {
+
+void init() {
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplGLUT_Init();
+    ImGui_ImplOpenGL2_Init();
+}
+
+void shutdown() {
+    ImGui_ImplOpenGL2_Shutdown();
+    ImGui_ImplGLUT_Shutdown();
+    ImGui::DestroyContext();
+}
+
+static void renderHUDOverlay(const AppConfig& config, const PointLightState& light, const PipelineRenderer& renderer,
+                             float fps, float frameTimeMs) {
+    if (!config.showHUD) return;
+
+    ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                                   ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove;
+    const float pad = 10.0f;
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImVec2 workPos = viewport->WorkPos;
+    ImVec2 windowPos;
+    windowPos.x = workPos.x + pad;
+    windowPos.y = workPos.y + pad;
+    ImGui::SetNextWindowPos(windowPos, ImGuiCond_Always, ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.65f);
+
+    bool pOpen = true;
+    if (ImGui::Begin("##HUDOverlay", &pOpen, windowFlags)) {
+        ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.2f, 1.0f), "FPS: %.1f (%.2f ms) | GPU: Intel Iris Xe (VSync: OFF)", fps,
+                           frameTimeMs);
+
+        const char* tempStr[] = {"OFF", "Blend", "TAA Upsampling"};
+        const char* blurStr[] = {"OFF", "5-tap Bilateral", "9-tap Bilateral"};
+        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "[T] Temporal: %s | [B] Blur: %s",
+                           tempStr[renderer.useTemporalUpsampling % 3], blurStr[renderer.volumetricBlur % 3]);
+
+        ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.3f, 1.0f),
+                           "[N] Noise: %s | [L] Light: %s | [F1/H] GUI | [F11] Fullscreen",
+                           renderer.useTemporalNoise ? "ON" : "OFF", light.isAnimated ? "ON" : "OFF");
+    }
+    ImGui::End();
+}
+
+void render(AppConfig& config, PointLightState& light, PipelineRenderer& renderer, Camera3D& camera, float fps,
+            float frameTimeMs, const float* frameTimeHistory, int frameTimeOffset, void (*toggleFullscreenCallback)()) {
+    ImGui_ImplOpenGL2_NewFrame();
+    ImGui_ImplGLUT_NewFrame();
+    ImGui::NewFrame();
+
+    renderHUDOverlay(config, light, renderer, fps, frameTimeMs);
+
+    if (config.showUI) {
+        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(440, 600), ImGuiCond_FirstUseEver);
+
+        if (ImGui::Begin("Volumetric Dynamic Lights - Suckless Controls", &config.showUI, ImGuiWindowFlags_MenuBar)) {
+            if (ImGui::BeginMenuBar()) {
+                if (ImGui::BeginMenu("Window")) {
+                    if (ImGui::MenuItem("Toggle Fullscreen (F11)", NULL, config.isFullscreen) &&
+                        toggleFullscreenCallback) {
+                        toggleFullscreenCallback();
+                    }
+                    if (ImGui::MenuItem("Show HUD Overlay", NULL, config.showHUD)) {
+                        config.showHUD = !config.showHUD;
+                    }
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("Theme")) {
+                    if (ImGui::MenuItem("Dark Theme")) ImGui::StyleColorsDark();
+                    if (ImGui::MenuItem("Classic Theme")) ImGui::StyleColorsClassic();
+                    if (ImGui::MenuItem("Light Theme")) ImGui::StyleColorsLight();
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMenuBar();
+            }
+
+            // 1. Performance & GPU
+            if (ImGui::CollapsingHeader("Performance & GPU Metrics", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("GPU: Intel Iris Xe (Compatibility Profile)");
+                ImGui::Text("Resolution: %dx%d", config.viewportWidth, config.viewportHeight);
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.2f, 1.0f), "FPS: %.1f (%.2f ms)", fps, frameTimeMs);
+                ImGui::PlotLines("Frame Time (ms)", frameTimeHistory, 120, frameTimeOffset, NULL, 0.0f, 20.0f,
+                                 ImVec2(0, 50));
+
+                if (ImGui::Button(config.isFullscreen ? "Exit Fullscreen (F11)" : "Enter Fullscreen (F11)") &&
+                    toggleFullscreenCallback) {
+                    toggleFullscreenCallback();
+                }
+                ImGui::SameLine();
+                ImGui::Checkbox("HUD Overlay", &config.showHUD);
+            }
+
+            // 2. Volumetric Scattering & Filtering
+            if (ImGui::CollapsingHeader("Volumetric Scattering & Filtering", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Temporal Upsampling (TAA):");
+                ImGui::RadioButton("Off", &renderer.useTemporalUpsampling, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("Blend", &renderer.useTemporalUpsampling, 1);
+                ImGui::SameLine();
+                ImGui::RadioButton("TAA Reprojection", &renderer.useTemporalUpsampling, 2);
+
+                ImGui::Text("Bilateral Edge-Aware Blur:");
+                ImGui::RadioButton("None", &renderer.volumetricBlur, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("5-tap", &renderer.volumetricBlur, 1);
+                ImGui::SameLine();
+                ImGui::RadioButton("9-tap (Smooth)", &renderer.volumetricBlur, 2);
+
+                ImGui::Text("Volumetric Buffer Resolution:");
+                int resDiv = config.resolutionDivider;
+                if (ImGui::RadioButton("1/1 (Full)", resDiv == 1)) {
+                    config.resolutionDivider = 1;
+                    config.resizePending = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("1/2 (Half)", resDiv == 2)) {
+                    config.resolutionDivider = 2;
+                    config.resizePending = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("1/4 (Quarter - Max FPS)", resDiv == 4)) {
+                    config.resolutionDivider = 4;
+                    config.resizePending = true;
+                }
+
+                ImGui::Checkbox("Temporal Jitter Noise [N]", &renderer.useTemporalNoise);
+                ImGui::SliderFloat("TAA Max Contribution", &renderer.maxCurrentFrameContribution, 0.05f, 0.50f, "%.2f");
+
+                const char* shadowResNames[] = {"64x64", "128x128", "256x256 (Default)", "512x512 (Ultra HD)"};
+                const unsigned int shadowResVals[] = {64, 128, 256, 512};
+                if (ImGui::Combo("Cube Shadow Map Res", &config.cubeShadowResIndex, shadowResNames, 4)) {
+                    renderer.rebuildCubeShadow(shadowResVals[config.cubeShadowResIndex]);
+                    light.isDirty = true;
+                }
+                ImGui::Checkbox("Shadow Map Dirty Caching", &config.shadowCache);
+                const char* shadowTimeSliceNames[] = {
+                    "All 6 faces (Realtime / Max Quality)", "3 faces / frame (2-frame cycle)",
+                    "2 faces / frame (3-frame cycle)", "1 face / frame (Max Performance)"};
+                ImGui::Combo("Shadow Time-Slicing", &config.shadowTimeSliceMode, shadowTimeSliceNames, 4);
+            }
+
+            // 3. Dynamic Light Settings
+            if (ImGui::CollapsingHeader("Point Light & Atmosphere", ImGuiTreeNodeFlags_DefaultOpen)) {
+                bool bMoveLight = light.isAnimated;
+                if (ImGui::Checkbox("Animate Light Movement [L]", &bMoveLight)) {
+                    light.setAnimated(bMoveLight);
+                }
+                ImGui::SliderFloat("Move Speed", &light.moveSpeed, 0.1f, 10.0f, "%.1f");
+                if (ImGui::SliderFloat3("Light Position", light.position, -10.0f, 10.0f, "%.2f") ||
+                    ImGui::SliderFloat("Light Radius", &light.radius, 1.0f, 25.0f, "%.1f")) {
+                    light.isDirty = true;
+                }
+                ImGui::ColorEdit3("Light Color", light.colorRGB);
+            }
+
+            // 4. Physical Camera Settings
+            if (ImGui::CollapsingHeader("Physical Camera & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Keyboard Layout:");
+                ImGui::SameLine();
+                ImGui::RadioButton("AZERTY (FR)", &config.keyboardLayout, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("QWERTY (US)", &config.keyboardLayout, 1);
+                camera.renderImGuiControls();
+            }
+
+            // 5. Help / Shortcuts
+            if (ImGui::CollapsingHeader("Controls & Shortcuts")) {
+                if (config.keyboardLayout == 0) {
+                    ImGui::BulletText("ZQSD                   : Forward / Left / Backward / Right (AZERTY)");
+                    ImGui::BulletText("A / E                  : Up / Down (Opposites)");
+                } else {
+                    ImGui::BulletText("WASD                   : Forward / Left / Backward / Right (QWERTY)");
+                    ImGui::BulletText("Q / E                  : Up / Down (Opposites)");
+                }
+                ImGui::BulletText("Space                  : Move Up / Reset Origin");
+                ImGui::BulletText("C                      : Grab / Release Camera Cursor (suckless-ogl)");
+                ImGui::BulletText("Mouse / Drag           : Smooth Camera Look (Active when grabbed or dragging)");
+                ImGui::BulletText("Mouse Wheel            : Camera Thrust Impulse / Speed");
+                ImGui::BulletText("Left Shift             : Sprint / Turbo Speed");
+                ImGui::BulletText("F11                    : Window <-> Fullscreen");
+                ImGui::BulletText("F1 / H                 : Hide / Show this ImGui Window");
+                ImGui::BulletText("T                      : Cycle Temporal Modes (Off/Blend/TAA)");
+                ImGui::BulletText("B                      : Cycle Blur Modes (None/5-tap/9-tap)");
+                ImGui::BulletText("N                      : Toggle Temporal Jitter Noise");
+                ImGui::BulletText("L                      : Toggle Animated Light");
+                ImGui::BulletText("ESC                    : Quit Application");
+            }
+        }
+        ImGui::End();
+    }
+
+    ImGui::Render();
+    ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+}
+
+}  // namespace AppUI
