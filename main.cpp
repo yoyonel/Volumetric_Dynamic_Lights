@@ -79,6 +79,74 @@ static bool gResizePending = false;
 static int gPendingWidth = 1280;
 static int gPendingHeight = 720;
 static int gShadowTimeSliceMode = 0;  // 0: 6 faces, 1: 3 faces, 2: 2 faces, 3: 1 face
+enum KeyboardLayout { LAYOUT_AZERTY_FR = 0, LAYOUT_QWERTY_US = 1 };
+static int gKeyboardLayout = 0;  // 0 = AZERTY (FR: ZQSD + A/E), 1 = QWERTY (US: WASD + Q/E)
+
+Camera3D gCamera;
+
+static void handleCameraMovementKey(unsigned char key, bool pressed) {
+    if (gKeyboardLayout == LAYOUT_AZERTY_FR) {
+        switch (key) {
+            case 'z':
+            case 'Z':
+                gCamera.setForward(pressed);
+                break;
+            case 's':
+            case 'S':
+                gCamera.setBackward(pressed);
+                break;
+            case 'q':
+            case 'Q':
+                gCamera.setLeft(pressed);
+                break;
+            case 'd':
+            case 'D':
+                gCamera.setRight(pressed);
+                break;
+            case 'a':
+            case 'A':
+                gCamera.setUp(pressed);
+                break;  // A = Up in AZERTY (opposé de E)
+            case 'e':
+            case 'E':
+                gCamera.setDown(pressed);
+                break;  // E = Down in AZERTY (opposé de A)
+            case ' ':
+                gCamera.setUp(pressed);
+                break;  // Space = Up
+        }
+    } else {
+        switch (key) {
+            case 'w':
+            case 'W':
+                gCamera.setForward(pressed);
+                break;
+            case 's':
+            case 'S':
+                gCamera.setBackward(pressed);
+                break;
+            case 'a':
+            case 'A':
+                gCamera.setLeft(pressed);
+                break;
+            case 'd':
+            case 'D':
+                gCamera.setRight(pressed);
+                break;
+            case 'q':
+            case 'Q':
+                gCamera.setUp(pressed);
+                break;  // Q = Up in QWERTY (opposé de E)
+            case 'e':
+            case 'E':
+                gCamera.setDown(pressed);
+                break;  // E = Down in QWERTY (opposé de Q)
+            case ' ':
+                gCamera.setUp(pressed);
+                break;  // Space = Up
+        }
+    }
+}
 
 // Dynamic Light parameters
 struct PointLightState {
@@ -144,8 +212,8 @@ void disableVSync() {
     typedef int (*PFNGLXSWAPINTERVALMESAPROC)(int);
     typedef void (*PFNGLXSWAPINTERVALEXTPROC)(Display*, GLXDrawable, int);
 
-    PFNGLXSWAPINTERVALEXTPROC glXSwapIntervalEXT_func =
-        (PFNGLXSWAPINTERVALEXTPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalEXT");
+    PFNGLXSWAPINTERVALEXTPROC glXSwapIntervalEXT_func = reinterpret_cast<PFNGLXSWAPINTERVALEXTPROC>(
+        glXGetProcAddressARB(reinterpret_cast<const GLubyte*>("glXSwapIntervalEXT")));
     if (glXSwapIntervalEXT_func) {
         Display* dpy = glXGetCurrentDisplay();
         GLXDrawable drawable = glXGetCurrentDrawable();
@@ -154,14 +222,14 @@ void disableVSync() {
         }
     }
 
-    PFNGLXSWAPINTERVALMESAPROC glXSwapIntervalMESA_func =
-        (PFNGLXSWAPINTERVALMESAPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalMESA");
+    PFNGLXSWAPINTERVALMESAPROC glXSwapIntervalMESA_func = reinterpret_cast<PFNGLXSWAPINTERVALMESAPROC>(
+        glXGetProcAddressARB(reinterpret_cast<const GLubyte*>("glXSwapIntervalMESA")));
     if (glXSwapIntervalMESA_func) {
         glXSwapIntervalMESA_func(0);
     }
 
-    PFNGLXSWAPINTERVALSGIPROC glXSwapIntervalSGI_func =
-        (PFNGLXSWAPINTERVALSGIPROC)glXGetProcAddressARB((const GLubyte*)"glXSwapIntervalSGI");
+    PFNGLXSWAPINTERVALSGIPROC glXSwapIntervalSGI_func = reinterpret_cast<PFNGLXSWAPINTERVALSGIPROC>(
+        glXGetProcAddressARB(reinterpret_cast<const GLubyte*>("glXSwapIntervalSGI")));
     if (glXSwapIntervalSGI_func) {
         glXSwapIntervalSGI_func(0);
     }
@@ -198,7 +266,6 @@ void toggleFullscreen() {
 }
 
 Frustum gFrustum;
-Camera3D gCamera;
 bool gbUp;
 bool gbDown;
 bool gbLeft;
@@ -524,15 +591,27 @@ void renderImGui() {
 
             // 4. Physical Camera Settings
             if (ImGui::CollapsingHeader("Physical Camera & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Keyboard Layout:");
+                ImGui::SameLine();
+                ImGui::RadioButton("AZERTY (FR)", &gKeyboardLayout, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("QWERTY (US)", &gKeyboardLayout, 1);
                 gCamera.renderImGuiControls();
             }
 
             // 5. Help / Shortcuts
             if (ImGui::CollapsingHeader("Controls & Shortcuts")) {
-                ImGui::BulletText("Left/Right Mouse Drag : Realistic Look Around");
-                ImGui::BulletText("Mouse Wheel            : Camera Speed adjustment");
-                ImGui::BulletText("WASD / ZQSD            : Physical Inertial Movement");
-                ImGui::BulletText("Space / C              : Move Up / Down");
+                if (gKeyboardLayout == 0) {
+                    ImGui::BulletText("ZQSD                   : Forward / Left / Backward / Right (AZERTY)");
+                    ImGui::BulletText("A / E                  : Up / Down (Opposites)");
+                } else {
+                    ImGui::BulletText("WASD                   : Forward / Left / Backward / Right (QWERTY)");
+                    ImGui::BulletText("Q / E                  : Up / Down (Opposites)");
+                }
+                ImGui::BulletText("Space                  : Move Up / Reset Origin");
+                ImGui::BulletText("C                      : Grab / Release Camera Cursor (suckless-ogl)");
+                ImGui::BulletText("Mouse / Drag           : Smooth Camera Look (Active when grabbed or dragging)");
+                ImGui::BulletText("Mouse Wheel            : Camera Thrust Impulse / Speed");
                 ImGui::BulletText("Left Shift             : Sprint / Turbo Speed");
                 ImGui::BulletText("F11                    : Window <-> Fullscreen");
                 ImGui::BulletText("F1 / H                 : Hide / Show this ImGui Window");
@@ -1026,7 +1105,7 @@ void display() {
 
     Matrix4 lViewMatrix;
     gCamera.getViewMatrix(lViewMatrix);
-    gProjectionMatrix.setPerspective(90.0f, gfWindowViewPortWidth / gfWindowViewPortHeight, mainViewNearDepth,
+    gProjectionMatrix.setPerspective(gCamera.fov, gfWindowViewPortWidth / gfWindowViewPortHeight, mainViewNearDepth,
                                      mainViewFarDepth);
     Matrix4 lViewProjectionMatrix = gProjectionMatrix * lViewMatrix;
     Matrix4 invVP = lViewProjectionMatrix;
@@ -1060,8 +1139,8 @@ void display() {
     if (useTemporalUpsampling > 0) {
         currentVolumetricFboId = 1 - currentVolumetricFboId;
     }
-    FrameBufferObject* curVolumetricFBO = lpVolumetricFBO[currentVolumetricFboId];
-    FrameBufferObject* curVolumDepthFBO = lpHalfResDepthFBO[currentVolumetricFboId];
+    const FrameBufferObject* curVolumetricFBO = lpVolumetricFBO[currentVolumetricFboId];
+    const FrameBufferObject* curVolumDepthFBO = lpHalfResDepthFBO[currentVolumetricFboId];
 
     // 3. Depth Downsample Pass
     renderDepthDownsamplePass(curVolumDepthFBO);
@@ -1136,7 +1215,7 @@ void display() {
                     avgFps, avgMs, minMs, maxMs);
                 if (!gDumpFramePath.empty()) {
                     if (gDumpFramePath.size() >= 4 && gDumpFramePath.substr(gDumpFramePath.size() - 4) == ".bmp") {
-                        ImageBMP::captureAndSaveToDisk((char*)gDumpFramePath.c_str(), 0, 0, giWindowViewPortWidth,
+                        ImageBMP::captureAndSaveToDisk(gDumpFramePath.c_str(), 0, 0, giWindowViewPortWidth,
                                                        giWindowViewPortHeight);
                     } else {
                         captureAndSavePNG(gDumpFramePath.c_str(), giWindowViewPortWidth, giWindowViewPortHeight);
@@ -1165,13 +1244,30 @@ void display() {
 void mouseMotion(int x, int y) {
     ImGui_ImplGLUT_MotionFunc(x, y);
     const ImGuiIO& io = ImGui::GetIO();
-    if (!io.WantCaptureMouse) {
+    if (gCamera.isGrabbed) {
+        int centerX = giWindowViewPortWidth / 2;
+        int centerY = giWindowViewPortHeight / 2;
+        if (x == centerX && y == centerY) return;
+        float dx = float(x - centerX);
+        float dy = float(y - centerY);
+        gCamera.processMouseDelta(dx, dy);
+        glutWarpPointer(centerX, centerY);
+    } else if (!io.WantCaptureMouse) {
         gCamera.onMouseMove(x, y);
     }
 }
 
 void mousePassiveMotion(int x, int y) {
     ImGui_ImplGLUT_MotionFunc(x, y);
+    if (gCamera.isGrabbed) {
+        int centerX = giWindowViewPortWidth / 2;
+        int centerY = giWindowViewPortHeight / 2;
+        if (x == centerX && y == centerY) return;
+        float dx = float(x - centerX);
+        float dy = float(y - centerY);
+        gCamera.processMouseDelta(dx, dy);
+        glutWarpPointer(centerX, centerY);
+    }
 }
 
 void mouseButton(int button, int state, int x, int y) {
@@ -1262,14 +1358,16 @@ void keyboardDown(unsigned char key, int x, int y) {
     if (key == 'p' || key == 'P') {
         static int sShotNum = 0;
         sShotNum++;
-        char fnBack[64], fnMain[64], fnVol[64];
+        char fnBack[64];
         snprintf(fnBack, sizeof(fnBack), "screenshot_%03d.png", sShotNum);
         captureAndSavePNG(fnBack, giWindowViewPortWidth, giWindowViewPortHeight);
         if (lpMainFBO) {
+            char fnMain[64];
             snprintf(fnMain, sizeof(fnMain), "screenshot_%03d_mainfbo.png", sShotNum);
             dumpTexturePNG(fnMain, lpMainFBO->getColorTexture(0), lpMainFBO->getWidth(), lpMainFBO->getHeight());
         }
         if (lpVolumetricFBO[currentVolumetricFboId]) {
+            char fnVol[64];
             snprintf(fnVol, sizeof(fnVol), "screenshot_%03d_volfbo.png", sShotNum);
             dumpTexturePNG(fnVol, lpVolumetricFBO[currentVolumetricFboId]->getColorTexture(0),
                            lpVolumetricFBO[currentVolumetricFboId]->getWidth(),
@@ -1286,35 +1384,12 @@ void keyboardDown(unsigned char key, int x, int y) {
         return;
     }
 
-    if (io.WantCaptureKeyboard) return;
+    handleCameraMovementKey(key, true);
 
     switch (key) {
-        case 'z':
-        case 'w':
-        case 'Z':
-        case 'W':
-            gCamera.setForward(true);
-            break;
-        case 's':
-        case 'S':
-            gCamera.setBackward(true);
-            break;
-        case 'q':
-        case 'a':
-        case 'Q':
-        case 'A':
-            gCamera.setLeft(true);
-            break;
-        case 'd':
-        case 'D':
-            gCamera.setRight(true);
-            break;
-        case ' ':
-            gCamera.setUp(true);
-            break;
         case 'c':
         case 'C':
-            gCamera.setDown(true);
+            gCamera.toggleGrab();
             break;
         case 't':
         case 'T':
@@ -1360,35 +1435,7 @@ void keyboardDown(unsigned char key, int x, int y) {
 
 void keyboardUp(unsigned char key, int x, int y) {
     ImGui_ImplGLUT_KeyboardUpFunc(key, x, y);
-    switch (key) {
-        case 'z':
-        case 'w':
-        case 'Z':
-        case 'W':
-            gCamera.setForward(false);
-            break;
-        case 's':
-        case 'S':
-            gCamera.setBackward(false);
-            break;
-        case 'q':
-        case 'a':
-        case 'Q':
-        case 'A':
-            gCamera.setLeft(false);
-            break;
-        case 'd':
-        case 'D':
-            gCamera.setRight(false);
-            break;
-        case ' ':
-            gCamera.setUp(false);
-            break;
-        case 'c':
-        case 'C':
-            gCamera.setDown(false);
-            break;
-    }
+    handleCameraMovementKey(key, false);
 }
 
 void releaseData() {
@@ -1696,7 +1743,7 @@ int main(int argc, char* argv[]) {
 
     initializeOpenGL();
 
-    gCamera.reset(Vector3(-4.0f, 1.0f, 3.0f), -1.5707963f, 0.0f);
+    gCamera.reset(Vector3(-4.0f, 1.0f, 3.0f), 0.0f, 0.0f);
     gLastTime = std::chrono::high_resolution_clock::now();
     glutMainLoop();
 

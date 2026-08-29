@@ -10,6 +10,16 @@
  */
 class Camera3D : public OrientPos {
    public:
+    // Vectors (100% suckless-ogl ISO - LookAt vector space without Euler gimbal lock)
+    Vector3 front;
+    Vector3 right;
+    Vector3 up;
+    Vector3 worldUp;
+
+    // Orientation targets in degrees (suckless-ogl ISO)
+    float yawTarget;
+    float pitchTarget;
+
     // Physical properties
     Vector3 velocity;
     float baseSpeed;
@@ -17,12 +27,27 @@ class Camera3D : public OrientPos {
     float acceleration;
     float friction;
 
-    // Mouse orientation
-    float mouseSensitivity;
-    float yawTarget;
-    float pitchTarget;
+    // Mouse orientation & smoothing (100% suckless-ogl ISO)
+    float sensitivity;
+    float mouseSmoothingFactor;
+    float smoothedX;
+    float smoothedY;
     float rotationSmoothing;
     bool invertY;
+    float fov;
+
+    // Camera grab & mouse state
+    bool isGrabbed;
+    bool firstMouse;
+    bool isDragging;
+    int lastMouseX;
+    int lastMouseY;
+
+    // Head bobbing (suckless-ogl ISO)
+    bool bobbingEnabled;
+    float bobbingTime;
+    float bobbingFrequency;
+    float bobbingAmplitude;
 
     // Movement key flags
     bool moveForward;
@@ -33,19 +58,19 @@ class Camera3D : public OrientPos {
     bool moveDown;
     bool isSprinting;
 
-    // Mouse drag state
-    bool isDragging;
-    int lastMouseX;
-    int lastMouseY;
-
    public:
     Camera3D();
     ~Camera3D();
 
-    void reset(const Vector3& pos, float initialYaw, float initialPitch);
+    void reset(const Vector3& pos, float initialYawDeg, float initialPitchDeg);
     void update(float dt);
+    void updateVectors();
+
+    void toggleGrab();
+    void setGrab(bool grab);
 
     void onMouseMove(int x, int y);
+    void processMouseDelta(float dx, float dy);
     void onMouseButton(int button, int state, int x, int y);
     void onMouseWheel(int dir);
 
