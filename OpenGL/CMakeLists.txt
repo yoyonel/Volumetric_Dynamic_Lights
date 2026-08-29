@@ -43,10 +43,11 @@ target_link_libraries(
 	MathLib
 	TextureManager
 	ShaderManager
+	imgui
 	OpenGL::GL
 	OpenGL::GLU
 	GLEW::GLEW
 	GLUT::GLUT
 )
 
-target_include_directories(OpenGLRenderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(OpenGLRenderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../deps/imgui)

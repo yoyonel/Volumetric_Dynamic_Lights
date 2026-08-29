@@ -298,6 +298,19 @@ void CubeBufferObject::clearAllBuffers(bool colorBuffer, bool depthBuffer) {
     this->virtualDepthCubeMap->disableRenderToColorDepth();
 }
 
+void CubeBufferObject::clearFaceBuffer(CBO_Frustum face, bool colorBuffer, bool depthBuffer) {
+    int clearFlag = 0;
+    if (colorBuffer) clearFlag |= GL_COLOR_BUFFER_BIT;
+    if (depthBuffer) clearFlag |= GL_DEPTH_BUFFER_BIT;
+
+    const unsigned int* bb = &this->virtualCubeMapFaceBounds[face][0];
+    glPushAttrib(GL_SCISSOR_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor((GLint)bb[0], (GLint)bb[2], (GLsizei)(bb[1] - bb[0]), (GLsizei)(bb[3] - bb[2]));
+    glClear(clearFlag);
+    glPopAttrib();
+}
+
 unsigned int CubeBufferObject::getWholeWidth() {
     return this->virtualDepthCubeMap->getWidth();
 }

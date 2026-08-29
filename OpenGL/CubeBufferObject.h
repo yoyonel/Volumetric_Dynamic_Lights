@@ -136,6 +136,7 @@ class CubeBufferObject {
     void bindVirtualColorMap();
 
     void clearAllBuffers(bool colorBuffer, bool depthBuffer);
+    void clearFaceBuffer(CBO_Frustum face, bool colorBuffer, bool depthBuffer);
 
     unsigned int getWholeWidth();
     unsigned int getWholeHeight();

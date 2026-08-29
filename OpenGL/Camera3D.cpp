@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "imgui.h"
+
 #ifdef __linux__
 #include <GL/glew.h>
 
@@ -154,4 +156,25 @@ void Camera3D::getViewMatrix(Matrix4& mat) {
     mt.setTranslation(-this->position.x, -this->position.y, -this->position.z);
     mr.genTransformMat(this->pitch, this->yaw, 0);
     mat = mr * mt;
+}
+
+void Camera3D::renderImGuiControls() {
+    float camYaw = this->yaw * 57.2957795f;
+    float camPitch = this->pitch * 57.2957795f;
+    ImGui::Text("Position: (%.2f, %.2f, %.2f)", this->position.x, this->position.y, this->position.z);
+    ImGui::Text("Yaw: %.1f deg | Pitch: %.1f deg", camYaw, camPitch);
+    ImGui::Text("Velocity: (%.2f, %.2f, %.2f)", this->velocity.x, this->velocity.y, this->velocity.z);
+
+    ImGui::SliderFloat("Base Move Speed", &this->baseSpeed, 0.5f, 30.0f, "%.1f m/s");
+    ImGui::SliderFloat("Sprint Boost", &this->sprintMultiplier, 1.0f, 5.0f, "%.1fx");
+    ImGui::SliderFloat("Acceleration", &this->acceleration, 5.0f, 50.0f, "%.1f");
+    ImGui::SliderFloat("Friction Damping", &this->friction, 1.0f, 20.0f, "%.1f");
+    ImGui::SliderFloat("Mouse Sensitivity", &this->mouseSensitivity, 0.0005f, 0.01f, "%.4f");
+    ImGui::SliderFloat("Look Smoothing", &this->rotationSmoothing, 5.0f, 40.0f, "%.1f");
+    ImGui::Checkbox("Invert Mouse Y", &this->invertY);
+
+    if (ImGui::Button("Reset Camera to Origin")) {
+        Vector3 startPos(-4.0f, 1.0f, 3.0f);
+        this->reset(startPos, -1.5707963f, 0.0f);
+    }
 }

@@ -53,12 +53,12 @@ def main():
         
         subprocess.run(["xdotool", "windowfocus", wid])
         subprocess.run(["xdotool", "windowactivate", wid])
-        time.sleep(1.2)
+        time.sleep(1.8)
         
         # 1. State 1: Fullscreen
         print("\n--- Step 1: Initial Fullscreen ---")
         subprocess.run(["xdotool", "key", "p"])
-        time.sleep(0.5)
+        time.sleep(0.8)
         
         # 2. State 2: Toggle to Windowed
         print("\n--- Step 2: Fullscreen -> Windowed ---")

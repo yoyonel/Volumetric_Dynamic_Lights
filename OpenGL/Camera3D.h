@@ -65,6 +65,8 @@ class Camera3D : public OrientPos {
 
     void multOpenGLMatrix() override;
     void getViewMatrix(Matrix4& mat);
+
+    void renderImGuiControls();
 };
 
 #endif
