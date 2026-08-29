@@ -89,7 +89,8 @@ class Camera3D : public OrientPos {
     float getPitch() const { return this->pitch; }
 
     void multOpenGLMatrix() override;
-    void getViewMatrix(Matrix4& mat);
+    void getViewMatrix(Matrix4& mat) const;
+    Matrix4 getViewMatrix() const;
 
     void renderImGuiControls();
 };

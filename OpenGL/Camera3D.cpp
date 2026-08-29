@@ -94,9 +94,6 @@ void Camera3D::updateVectors() {
     this->Z = -front;
 }
 
-extern int giWindowViewPortWidth;
-extern int giWindowViewPortHeight;
-
 void Camera3D::toggleGrab() {
     setGrab(!isGrabbed);
 }
@@ -106,8 +103,10 @@ void Camera3D::setGrab(bool grab) {
     firstMouse = true;
     if (isGrabbed) {
         glutSetCursor(GLUT_CURSOR_NONE);
-        int centerX = giWindowViewPortWidth / 2;
-        int centerY = giWindowViewPortHeight / 2;
+        int curW = glutGet(GLUT_WINDOW_WIDTH);
+        int curH = glutGet(GLUT_WINDOW_HEIGHT);
+        int centerX = (curW > 0 ? curW : 1280) / 2;
+        int centerY = (curH > 0 ? curH : 720) / 2;
         glutWarpPointer(centerX, centerY);
     } else {
         glutSetCursor(GLUT_CURSOR_LEFT_ARROW);
@@ -232,7 +231,7 @@ void Camera3D::multOpenGLMatrix() {
     glMultMatrixf(mat.toFloatPtr());
 }
 
-void Camera3D::getViewMatrix(Matrix4& mat) {
+void Camera3D::getViewMatrix(Matrix4& mat) const {
     // 100% suckless-ogl glm_lookat equivalent
     Vector3 f = front;
     f.normalize();
@@ -263,6 +262,12 @@ void Camera3D::getViewMatrix(Matrix4& mat) {
     m[15] = 1.0f;
 
     std::memcpy(mat.toFloatPtr(), m, sizeof(float) * 16);
+}
+
+Matrix4 Camera3D::getViewMatrix() const {
+    Matrix4 mat;
+    getViewMatrix(mat);
+    return mat;
 }
 
 void Camera3D::renderImGuiControls() {

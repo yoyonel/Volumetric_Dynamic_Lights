@@ -108,7 +108,8 @@ class OrientPos {
     /**
      * @param v : the position
      */
-    inline void getPosition(Vector3& v) { v = this->position; }
+    inline void getPosition(Vector3& v) const { v = this->position; }
+    inline const Vector3& getPosition() const { return this->position; }
     /**
      * @param yaw : yaw angle
      * @param pitch : pitch angle
