@@ -140,7 +140,53 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
                 }
 
                 ImGui::Checkbox("Temporal Jitter Noise [N]", &renderer.useTemporalNoise);
+                ImGui::Separator();
+                ImGui::Text("Atmosphere Scattering & Phase Function:");
                 ImGui::SliderFloat("Mie Anisotropy (g)", &renderer.phaseAnisotropy, -0.90f, 0.90f, "%.2f");
+
+                ImGui::Text("Cinematic & Physical Presets:");
+                if (ImGui::Button("Isotropic (g=0.0)")) {
+                    renderer.phaseAnisotropy = 0.0f;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Uniform spherical dispersion (Rayleigh / Pure air)");
+
+                ImGui::SameLine();
+                if (ImGui::Button("Dust / Sand (g=0.35)")) {
+                    renderer.phaseAnisotropy = 0.35f;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Coarse dust, sandstorm, industrial haze");
+
+                ImGui::SameLine();
+                if (ImGui::Button("Morning Fog (g=0.55)")) {
+                    renderer.phaseAnisotropy = 0.55f;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Dense atmospheric mist, London smog");
+
+                if (ImGui::Button("God Rays (g=0.70)")) {
+                    renderer.phaseAnisotropy = 0.70f;
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Dramatic crepuscular light shafts through windows/trees");
+
+                ImGui::SameLine();
+                if (ImGui::Button("Alan Wake Torch (g=0.80)")) {
+                    renderer.phaseAnisotropy = 0.80f;
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Cutting flashlight beam in dark fog (Alan Wake / Silent Hill)");
+
+                ImGui::SameLine();
+                if (ImGui::Button("Car Headlights (g=0.88)")) {
+                    renderer.phaseAnisotropy = 0.88f;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Ultra-directional blinding beam in heavy rain");
+
+                if (ImGui::Button("Backscatter (g=-0.35)")) {
+                    renderer.phaseAnisotropy = -0.35f;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Retro-reflective cosmic/lunar dust");
+
+                ImGui::Separator();
                 ImGui::SliderFloat("TAA Max Contribution", &renderer.maxCurrentFrameContribution, 0.05f, 1.00f, "%.2f");
                 ImGui::SliderInt("Raymarch Steps", &renderer.numRaymarchSteps, 4, 48);
 
@@ -158,17 +204,65 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
             }
 
             // 3. Dynamic Light Settings
-            if (ImGui::CollapsingHeader("Point Light & Atmosphere", ImGuiTreeNodeFlags_DefaultOpen)) {
-                bool bMoveLight = light.isAnimated;
-                if (ImGui::Checkbox("Animate Light Movement [L]", &bMoveLight)) {
-                    light.setAnimated(bMoveLight);
+            if (ImGui::CollapsingHeader("Point Lights & Atmosphere", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Quick Scene Presets:");
+                if (ImGui::Button("1 Light (Key)")) {
+                    gPointLights[0].enabled = true;
+                    gPointLights[1].enabled = false;
+                    gPointLights[2].enabled = false;
+                    gPointLights[3].enabled = false;
                 }
-                ImGui::SliderFloat("Move Speed", &light.moveSpeed, 0.1f, 10.0f, "%.1f");
-                if (ImGui::SliderFloat3("Light Position", light.position, -10.0f, 10.0f, "%.2f") ||
-                    ImGui::SliderFloat("Light Radius", &light.radius, 1.0f, 25.0f, "%.1f")) {
-                    light.isDirty = true;
+                ImGui::SameLine();
+                if (ImGui::Button("2 Lights (Key+Fill)")) {
+                    gPointLights[0].enabled = true;
+                    gPointLights[1].enabled = true;
+                    gPointLights[2].enabled = false;
+                    gPointLights[3].enabled = false;
                 }
-                ImGui::ColorEdit3("Light Color", light.colorRGB);
+                ImGui::SameLine();
+                if (ImGui::Button("3 Lights (Studio)")) {
+                    gPointLights[0].enabled = true;
+                    gPointLights[1].enabled = true;
+                    gPointLights[2].enabled = true;
+                    gPointLights[3].enabled = false;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("4 Lights (Max)")) {
+                    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i)
+                        gPointLights[i].enabled = true;
+                }
+
+                static int selectedLightIdx = 0;
+                ImGui::Separator();
+                ImGui::Text("Configure Light:");
+                const char* lightNames[] = {"1: Warm Key", "2: Cyan Fill", "3: Magenta Rim", "4: Green Accent"};
+                for (int i = 0; i < MAX_SCENE_LIGHTS; ++i) {
+                    if (i > 0) ImGui::SameLine();
+                    ImGui::RadioButton(lightNames[i], &selectedLightIdx, i);
+                }
+
+                PointLightState& curLight = gPointLights[selectedLightIdx];
+
+                ImGui::Checkbox("Light Enabled", &curLight.enabled);
+                if (curLight.enabled) {
+                    ImGui::SliderFloat("Power / Intensity", &curLight.intensity, 0.0f, 3.0f, "%.2f");
+                    ImGui::ColorEdit3("Color Tint", curLight.colorRGB);
+
+                    bool bMoveLight = curLight.isAnimated;
+                    if (ImGui::Checkbox("Animate Movement [L]", &bMoveLight)) {
+                        curLight.setAnimated(bMoveLight);
+                    }
+                    ImGui::SameLine();
+                    ImGui::RadioButton("Sine X", &curLight.animMode, 0);
+                    ImGui::SameLine();
+                    ImGui::RadioButton("Orbit XZ", &curLight.animMode, 1);
+
+                    ImGui::SliderFloat("Move Speed", &curLight.moveSpeed, 0.1f, 10.0f, "%.1f");
+                    if (ImGui::SliderFloat3("Position", curLight.position, -10.0f, 10.0f, "%.2f") ||
+                        ImGui::SliderFloat("Radius / Range", &curLight.radius, 1.0f, 25.0f, "%.1f")) {
+                        curLight.isDirty = true;
+                    }
+                }
             }
 
             // 4. Physical Camera Settings

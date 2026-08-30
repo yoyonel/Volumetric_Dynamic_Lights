@@ -49,7 +49,8 @@ struct TemporalUpsampleParams {
 
 struct FrameRenderParams {
     const Camera3D& camera;
-    PointLightState& light;
+    PointLightState* lights = gPointLights;
+    int numLights = MAX_SCENE_LIGHTS;
     float totalTime = 0.0f;
     float elapsedTime = 0.0f;
     ViewportDimension viewport;
@@ -105,11 +106,14 @@ class PipelineRenderer {
     const FrameBufferObject* getCurVolumetricFBO() const { return lpVolumetricFBO[currentVolumetricFboId].get(); }
     const FrameBufferObject* getCurVolumDepthFBO() const { return lpHalfResDepthFBO[currentVolumetricFboId].get(); }
 
-    void renderShadowMapPass(const Vector4& lightPosRad, PointLightState& light, bool shadowCache,
+    void renderShadowMapPass(int lightIdx, const Vector4& lightPosRad, PointLightState& light, bool shadowCache,
                              int shadowTimeSliceMode);
-    void renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor, const Matrix4& viewProjMatrix);
+    void renderMainScenePass(const Matrix4& viewProjMatrix, const PointLightState* lights, int numLights,
+                             float totalTime);
     void renderDepthDownsamplePass();
-    void renderVolumetricLightPass(const VolumetricRaymarchParams& params);
+    void renderVolumetricLightPass(const Matrix4& invVP, const Vector3& cameraPos,
+                                   const LinearDepthProjection& linearDepth, const PointLightState* lights,
+                                   int numLights, float totalTime);
     void renderTemporalUpsamplingPass(const TemporalUpsampleParams& params);
     void renderBilateralBlurPass();
     void renderCompositePass(ViewportDimension viewport, LinearDepthProjection linearDepth);
@@ -190,7 +194,7 @@ class PipelineRenderer {
     std::unique_ptr<FrameBufferObject> lpVolumetricFBO[2];
     std::unique_ptr<FrameBufferObject> lpHalfResDepthFBO[2];
     std::unique_ptr<FrameBufferObject> lpTempHalfResColorFBO[2];
-    std::unique_ptr<CubeBufferObject> cubeShadow;
+    std::unique_ptr<CubeBufferObject> cubeShadows[MAX_SCENE_LIGHTS];
     int currentVolumetricFboId = 0;
 
     // Temporal History

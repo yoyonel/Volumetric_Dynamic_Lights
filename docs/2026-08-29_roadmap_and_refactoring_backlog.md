@@ -46,14 +46,19 @@
 
 ### Axe 2 : Améliorations Rendu Volumétrique & Physique Optique
 
-- [ ] **Tâche 2.1 : Fonction de Phase Henyey-Greenstein (Diffusion Mie / Rayleigh)**
-  - **Objectif** : Remplacer la diffusion isotrope par la fonction de phase $P(\theta) = \frac{1 - g^2}{4\pi (1 + g^2 - 2g\cos\theta)^{3/2}}$.
-  - **Contrôle UI** : Ajouter un slider d'anisotropie $g \in [-0.95, 0.95]$ dans l'onglet *Volumetric Light* d'ImGui.
-  - **Fichiers cibles** : [`assets/shaders/VolumetricPointLight.fp`](../assets/shaders/VolumetricPointLight.fp), [`src/pipeline/AppUI.cpp`](../src/pipeline/AppUI.cpp).
+- [x] **Tâche 2.1 : Fonction de Phase Henyey-Greenstein (Diffusion Mie / Rayleigh)**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Modélisation physique de la fonction de phase anisotrope $P(\theta, g) = \frac{1 - g^2}{(1 + g^2 - 2g\cos\theta)^{3/2}}$ dans le raymarcher volumétrique (`VolumetricPointLight.fp`). Ajout d'un contrôle interactif de l'anisotropie Mie $g \in [-0.90, 0.90]$ avec catalogue de presets cinématiques et physiques complets (*Isotropic*, *Dust*, *Morning Fog*, *God Rays*, *Alan Wake Torch*, *Car Headlights*, *Backscatter*) dans l'interface ImGui.
+  - **Documentation Détaillée** : [`docs/2026-08-30_henyey_greenstein_phase_function_and_cinematic_presets.md`](2026-08-30_henyey_greenstein_phase_function_and_cinematic_presets.md).
+  - **Fichiers** : [`assets/shaders/VolumetricPointLight.fp`](../assets/shaders/VolumetricPointLight.fp), [`Resources/Shaders/VolumetricPointLight.fp`](../Resources/Shaders/VolumetricPointLight.fp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp), [`src/pipeline/AppUI.cpp`](../src/pipeline/AppUI.cpp).
 
-- [ ] **Tâche 2.2 : Support Multi-Lumières Ponctuelles Volumétriques**
-  - **Objectif** : Permettre l'accumulation volumétrique de $N$ sources lumineuses dynamiques (boucle de raymarching multi-light ou passe additive).
-  - **Fichiers cibles** : [`src/scene/Scene.h`](../src/scene/Scene.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 2.2 : Support Multi-Lumières Ponctuelles Volumétriques**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Architecture multi-lumières avec accumulation additive pour le shading de surface et le raymarching volumétrique. Gestion d'un tableau de cubemaps d'ombres (`cubeShadows[MAX_SCENE_LIGHTS]`), boucle d'accumulation volumétrique (`GL_BLEND` / `GL_ONE, GL_ONE`) et contrôles UI ImGui dédiés par source (Light 1 principale, Light 2 accent, animations sinusoïdales / orbitales).
+  - **Optimisations Géométrie & Recherche Future-Proof** :
+    - [Optimisations Géométrie & Shadow Maps](2026-08-30_shadow_map_and_multi_light_geometry_optimizations.md) (Instancing hardware, Layered cubemap `gl_Layer`, Frustum culling).
+    - [Architecture Global SDF Clipmaps & Éclairage Volumétrique Semi-Dynamique](2026-08-30_global_sdf_clipmaps_and_voxel_lighting_architecture.md) (Représentation volumique globale, Sphere tracing, Découplage $N$-Lights).
+  - **Fichiers** : [`src/scene/Scene.h`](../src/scene/Scene.h), [`src/scene/Scene.cpp`](../src/scene/Scene.cpp), [`src/pipeline/PipelineRenderer.h`](../src/pipeline/PipelineRenderer.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp), [`src/pipeline/AppUI.cpp`](../src/pipeline/AppUI.cpp).
 
 - [x] **Tâche 2.3 : Joint Bilateral Upsampling Guidé (Normales + Profondeurs)**
   - **État** : ✅ **Complété le 30 Août 2026**

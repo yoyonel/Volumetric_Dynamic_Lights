@@ -110,7 +110,9 @@ void PipelineRenderer::releaseFBOs() {
 
 void PipelineRenderer::rebuildCubeShadow(unsigned int res) {
     GLuint colorTexFormat = depthAsRGBA ? GL_RGBA8 : GL_RGBA16F;
-    cubeShadow = std::make_unique<CubeBufferObject>(res, res, true, colorTexFormat);
+    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i) {
+        cubeShadows[i] = std::make_unique<CubeBufferObject>(res, res, true, colorTexFormat);
+    }
 }
 
 bool PipelineRenderer::init() {
@@ -325,17 +327,22 @@ void PipelineRenderer::shutdown() {
     glDeleteTextures(1, &giDensityNoiseTexture);
     glDeleteTextures(1, &giRaymarchNoiseTexture);
     releaseFBOs();
-    cubeShadow.reset();
+    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i) {
+        cubeShadows[i].reset();
+    }
 }
 
-void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLightState& light, bool shadowCache,
-                                           int shadowTimeSliceMode) {
+void PipelineRenderer::renderShadowMapPass(int lightIdx, const Vector4& lightPosRad, PointLightState& light,
+                                           bool shadowCache, int shadowTimeSliceMode) {
+    if (lightIdx < 0 || lightIdx >= MAX_SCENE_LIGHTS || !cubeShadows[lightIdx] || !light.enabled) return;
+
     bool updateShadow = true;
     if (shadowCache && !light.isDirty && !light.isAnimated) {
         updateShadow = false;
     }
 
-    if (updateShadow && cubeShadow) {
+    if (updateShadow) {
+        CubeBufferObject* cubeShadow = cubeShadows[lightIdx].get();
         Vector3 lightPos = Vector3(lightPosRad.x, lightPosRad.y, lightPosRad.z);
         cubeShadow->setCenterPosition(lightPos);
         cubeShadow->setClipPlanes(0.01f, lightPosRad.w);
@@ -344,7 +351,7 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClearDepth(1.0f);
 
-        static int sShadowFaceOffset = 0;
+        static int sShadowFaceOffsets[MAX_SCENE_LIGHTS] = {0, 0};
         int facesToRender[6];
         int numFaces = 6;
 
@@ -353,7 +360,7 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
             for (int i = 0; i < 6; ++i) {
                 facesToRender[i] = i;
             }
-            sShadowFaceOffset = 0;
+            sShadowFaceOffsets[lightIdx] = 0;
         } else {
             if (shadowTimeSliceMode == 1) {
                 numFaces = 3;
@@ -364,9 +371,9 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
             }
 
             for (int i = 0; i < numFaces; ++i) {
-                facesToRender[i] = (sShadowFaceOffset + i) % 6;
+                facesToRender[i] = (sShadowFaceOffsets[lightIdx] + i) % 6;
             }
-            sShadowFaceOffset = (sShadowFaceOffset + numFaces) % 6;
+            sShadowFaceOffsets[lightIdx] = (sShadowFaceOffsets[lightIdx] + numFaces) % 6;
         }
 
         cubeShadow->enableRenderToColorAndDepth();
@@ -403,8 +410,8 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
     }
 }
 
-void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor,
-                                           const Matrix4& viewProjMatrix) {
+void PipelineRenderer::renderMainScenePass(const Matrix4& viewProjMatrix, const PointLightState* lights, int numLights,
+                                           float totalTime) {
     lpMainFBO->enableRenderToColorAndDepth(0);
     lpMainFBO->saveAndSetViewPort();
     glClearColor(0.15f, 0.15f, 0.15f, 0.0f);
@@ -413,14 +420,40 @@ void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vec
 
     gpupSurface->bindGPUProgram();
     glUniformMatrix4fv(static_cast<GLint>(gpupSurface_viewProjMat), 1, false, viewProjMatrix.toFloatPtr());
-    glUniform4fv(static_cast<GLint>(gpupSurface_lightPosRad), 1, lightPosRad.toFloatPtr());
-    glUniform4fv(static_cast<GLint>(gpupSurface_lightColor), 1, lightColor.toFloatPtr());
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
     glDisable(GL_CULL_FACE);
 
-    renderSceneGeometry(gpupSurface_objectMat);
+    bool isFirstLight = true;
+    for (int i = 0; i < numLights; ++i) {
+        if (!lights[i].enabled) continue;
+
+        Vector4 lPosRad = lights[i].getPositionAndRadius(totalTime);
+        Vector4 lColor = lights[i].getColor();
+
+        glUniform4fv(static_cast<GLint>(gpupSurface_lightPosRad), 1, lPosRad.toFloatPtr());
+        glUniform4fv(static_cast<GLint>(gpupSurface_lightColor), 1, lColor.toFloatPtr());
+
+        if (isFirstLight) {
+            glDisable(GL_BLEND);
+            glDepthFunc(GL_LESS);
+            glDepthMask(GL_TRUE);
+            isFirstLight = false;
+        } else {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE);
+            glDepthFunc(GL_EQUAL);
+            glDepthMask(GL_FALSE);
+        }
+
+        renderSceneGeometry(gpupSurface_objectMat);
+    }
+
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
 
     GPUProgram::unbindGPUProgram();
     lpMainFBO->restoreViewPort();
@@ -450,7 +483,9 @@ void PipelineRenderer::renderDepthDownsamplePass() {
     FrameBufferObject::disableRenderToColorDepth();
 }
 
-void PipelineRenderer::renderVolumetricLightPass(const VolumetricRaymarchParams& params) {
+void PipelineRenderer::renderVolumetricLightPass(const Matrix4& invVP, const Vector3& cameraPos,
+                                                 const LinearDepthProjection& linearDepth,
+                                                 const PointLightState* lights, int numLights, float totalTime) {
     const FrameBufferObject* curVolumetricFBO = getCurVolumetricFBO();
     const FrameBufferObject* curVolumDepthFBO = getCurVolumDepthFBO();
 
@@ -460,50 +495,79 @@ void PipelineRenderer::renderVolumetricLightPass(const VolumetricRaymarchParams&
     glClearDepth(1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glActiveTexture(GL_TEXTURE5);
-    glBindTexture(GL_TEXTURE_2D, giRaymarchNoiseTexture);
-    glActiveTexture(GL_TEXTURE4);
-    glBindTexture(GL_TEXTURE_3D, giDensityNoiseTexture);
-    glActiveTexture(GL_TEXTURE3);
-    curVolumDepthFBO->bindColorTexture(0);
-    glActiveTexture(GL_TEXTURE2);
-    cubeShadow->bindIndirectionCubeMap();
-    glActiveTexture(GL_TEXTURE1);
-    cubeShadow->bindVirtualDepthMap();
-    glActiveTexture(GL_TEXTURE0);
-    lpMainFBO->bindDepthTexture();
-
-    gpupVolumetricPointLight->bindGPUProgram();
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_viewDepthTex, 0);
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_virtualShadowCubeMapTex, 1);
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_shadowCubeMapIndirectionTex, 2);
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_halfDepthTex, 3);
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise3dTex, 4);
-    GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise2dTex, 5);
-    glUniformMatrix4fv(static_cast<GLint>(gpupVolumetricPointLight_invVP), 1, false, params.invVP.toFloatPtr());
-    glUniform3fv(static_cast<GLint>(gpupVolumetricPointLight_viewPos), 1, params.cameraPos.toFloatPtr());
     Vector4 volRtSizeAndInv(static_cast<float>(curVolumetricFBO->getWidth()),
                             static_cast<float>(curVolumetricFBO->getHeight()),
                             1.0f / static_cast<float>(curVolumetricFBO->getWidth()),
                             1.0f / static_cast<float>(curVolumetricFBO->getHeight()));
-    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_rtResolutionAndInv), 1, volRtSizeAndInv.toFloatPtr());
-    glUniform2f(static_cast<GLint>(gpupVolumetricPointLight_linearDepthParam), params.linearDepth.paramA,
-                params.linearDepth.paramB);
-    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightPosRad), 1, params.lightPosRad.toFloatPtr());
-    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightColor), 1, params.lightColor.toFloatPtr());
-    glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_cubeShadowProjParam), 1,
-                 params.cubeShadowProjParam.toFloatPtr());
     Vector4 noiseTexturesSize(static_cast<float>(gu2dNoiseTextureSize), static_cast<float>(gu3dNoiseTextureSize), 0.0f,
                               0.0f);
-    glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_noiseTexturesSize), 1, noiseTexturesSize.toFloatPtr());
     unsigned int intNoiseOffsetX = static_cast<unsigned int>(rand01() * 128.0f * (useTemporalNoise ? 1.0f : 0.0f));
     unsigned int intNoiseOffsetY = static_cast<unsigned int>(rand01() * 128.0f * (useTemporalNoise ? 1.0f : 0.0f));
     Vector2 noiseOffset = Vector2(static_cast<float>(intNoiseOffsetX), static_cast<float>(intNoiseOffsetY));
-    glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_noiseOffset), 1, noiseOffset.toFloatPtr());
-    glUniform1f(static_cast<GLint>(gpupVolumetricPointLight_phaseAnisotropy), phaseAnisotropy);
-    glUniform1i(static_cast<GLint>(gpupVolumetricPointLight_numRaymarchSteps), numRaymarchSteps);
-    renderScreenQuad();
-    GPUProgram::unbindGPUProgram();
+
+    bool isFirstLight = true;
+
+    for (int i = 0; i < numLights; ++i) {
+        if (!lights[i].enabled || !cubeShadows[i]) continue;
+
+        CubeBufferObject* cubeShadow = cubeShadows[i].get();
+        Vector4 lightPosRad = lights[i].getPositionAndRadius(totalTime);
+        Vector4 lightColor = lights[i].getColor();
+
+        const float cubeShadowNear = 0.01f;
+        const float cubeShadowFar = lightPosRad.w;
+        Vector2 cubeShadowProjParam;
+        cubeShadowProjParam.y = cubeShadowFar / (cubeShadowFar - cubeShadowNear);
+        cubeShadowProjParam.x = cubeShadowNear * cubeShadowProjParam.y;
+
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, giRaymarchNoiseTexture);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_3D, giDensityNoiseTexture);
+        glActiveTexture(GL_TEXTURE3);
+        curVolumDepthFBO->bindColorTexture(0);
+        glActiveTexture(GL_TEXTURE2);
+        cubeShadow->bindIndirectionCubeMap();
+        glActiveTexture(GL_TEXTURE1);
+        cubeShadow->bindVirtualDepthMap();
+        glActiveTexture(GL_TEXTURE0);
+        lpMainFBO->bindDepthTexture();
+
+        gpupVolumetricPointLight->bindGPUProgram();
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_viewDepthTex, 0);
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_virtualShadowCubeMapTex, 1);
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_shadowCubeMapIndirectionTex, 2);
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_halfDepthTex, 3);
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise3dTex, 4);
+        GPUProgram::setTextureToUniform(gpupVolumetricPointLight_noise2dTex, 5);
+
+        glUniformMatrix4fv(static_cast<GLint>(gpupVolumetricPointLight_invVP), 1, false, invVP.toFloatPtr());
+        glUniform3fv(static_cast<GLint>(gpupVolumetricPointLight_viewPos), 1, cameraPos.toFloatPtr());
+        glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_rtResolutionAndInv), 1, volRtSizeAndInv.toFloatPtr());
+        glUniform2f(static_cast<GLint>(gpupVolumetricPointLight_linearDepthParam), linearDepth.paramA,
+                    linearDepth.paramB);
+        glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightPosRad), 1, lightPosRad.toFloatPtr());
+        glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_lightColor), 1, lightColor.toFloatPtr());
+        glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_cubeShadowProjParam), 1,
+                     cubeShadowProjParam.toFloatPtr());
+        glUniform4fv(static_cast<GLint>(gpupVolumetricPointLight_noiseTexturesSize), 1, noiseTexturesSize.toFloatPtr());
+        glUniform2fv(static_cast<GLint>(gpupVolumetricPointLight_noiseOffset), 1, noiseOffset.toFloatPtr());
+        glUniform1f(static_cast<GLint>(gpupVolumetricPointLight_phaseAnisotropy), phaseAnisotropy);
+        glUniform1i(static_cast<GLint>(gpupVolumetricPointLight_numRaymarchSteps), numRaymarchSteps);
+
+        if (isFirstLight) {
+            glDisable(GL_BLEND);
+            isFirstLight = false;
+        } else {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE);
+        }
+
+        renderScreenQuad();
+        GPUProgram::unbindGPUProgram();
+    }
+
+    glDisable(GL_BLEND);
     curVolumetricFBO->restoreViewPort();
     FrameBufferObject::disableRenderToColorDepth();
 }
@@ -717,20 +781,12 @@ void PipelineRenderer::renderCompositePass(ViewportDimension viewport, LinearDep
 
 void PipelineRenderer::renderPipeline(const FrameRenderParams& params) {
     gSceneGeometryStats.reset();
-    const Vector4 lightPosRad = params.light.getPositionAndRadius(params.totalTime);
-    const Vector4 lightColor = params.light.getColor();
 
     const float mainViewNearDepth = 0.1f;
     const float mainViewFarDepth = 100.0f;
     LinearDepthProjection linearDepth;
     linearDepth.paramA = mainViewFarDepth / (mainViewFarDepth - mainViewNearDepth);
     linearDepth.paramB = (-mainViewFarDepth * mainViewNearDepth) / (mainViewFarDepth - mainViewNearDepth);
-
-    const float cubeShadowNear = 0.01f;
-    const float cubeShadowFar = lightPosRad.w;
-    Vector2 cubeShadowProjParam;
-    cubeShadowProjParam.y = cubeShadowFar / (cubeShadowFar - cubeShadowNear);
-    cubeShadowProjParam.x = cubeShadowNear * cubeShadowProjParam.y;
 
     const Matrix4 lViewMatrix = params.camera.getViewMatrix();
     Matrix4 lProjectionMatrix;
@@ -741,19 +797,23 @@ void PipelineRenderer::renderPipeline(const FrameRenderParams& params) {
     Matrix4 invVP = lViewProjectionMatrix;
     invVP.inverse();
 
-    // 1. Main Scene Pass
-    renderMainScenePass(lightPosRad, lightColor, lViewProjectionMatrix);
+    // 1. Main Scene Pass (Base + Additive multi-light forward shading)
+    renderMainScenePass(lViewProjectionMatrix, params.lights, params.numLights, params.totalTime);
 
-    // 2. Shadow Map Pass
-    renderShadowMapPass(lightPosRad, params.light, params.shadowCache, params.shadowTimeSliceMode);
+    // 2. Shadow Map Passes for all enabled lights
+    for (int i = 0; i < params.numLights; ++i) {
+        if (params.lights[i].enabled) {
+            const Vector4 lPosRad = params.lights[i].getPositionAndRadius(params.totalTime);
+            renderShadowMapPass(i, lPosRad, params.lights[i], params.shadowCache, params.shadowTimeSliceMode);
+        }
+    }
 
     // 3. Depth Downsample Pass
     renderDepthDownsamplePass();
 
-    // 4. Volumetric Light Raymarching Pass
-    VolumetricRaymarchParams rayParams{invVP,      params.camera.getPosition(), lightPosRad,
-                                       lightColor, cubeShadowProjParam,         linearDepth};
-    renderVolumetricLightPass(rayParams);
+    // 4. Volumetric Light Raymarching Pass (Multi-light additive in-scattering)
+    renderVolumetricLightPass(invVP, params.camera.getPosition(), linearDepth, params.lights, params.numLights,
+                              params.totalTime);
 
     // 5. Temporal Upsampling / Filter Pass
     TemporalUpsampleParams tempParams{invVP, params.camera.getPosition(), linearDepth, params.elapsedTime,

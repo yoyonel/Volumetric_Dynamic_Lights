@@ -1,6 +1,15 @@
 #include "scene/Scene.h"
 
-PointLightState gPointLight;
+PointLightState gPointLights[MAX_SCENE_LIGHTS] = {
+    // Light 0: Warm golden main key light
+    {true, {1.0f, 0.70f, 0.40f}, 1.2f, {2.7f, 1.5f, 3.0f}, 7.0f, 2.0f, false, true, 0},
+    // Light 1: Cool cyan accent fill light
+    {true, {0.30f, 0.70f, 1.0f}, 0.8f, {-2.5f, 1.8f, -1.0f}, 6.0f, 1.5f, false, true, 1},
+    // Light 2: Magenta rim light (toggleable)
+    {false, {0.90f, 0.30f, 0.80f}, 0.6f, {0.0f, 3.0f, -3.5f}, 5.5f, 1.2f, false, true, 0},
+    // Light 3: Emerald green accent light (toggleable)
+    {false, {0.20f, 0.90f, 0.40f}, 0.5f, {-1.0f, 0.5f, 2.5f}, 4.5f, 1.8f, false, true, 1}};
+PointLightState& gPointLight = gPointLights[0];
 SceneTessellationConfig gSceneTessConfig;
 
 void SceneGeometryManager::init() {

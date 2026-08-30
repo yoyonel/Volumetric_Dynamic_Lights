@@ -242,7 +242,8 @@ void App::display() {
 
     // Pipeline rendering
     FrameRenderParams renderParams{m_camera,
-                                   gPointLight,
+                                   gPointLights,
+                                   MAX_SCENE_LIGHTS,
                                    m_totalTime,
                                    dt,
                                    {gConfig.viewportWidth, gConfig.viewportHeight},
