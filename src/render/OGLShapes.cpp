@@ -3,6 +3,8 @@
 #include <cmath>
 #include <vector>
 
+#include "render/UtahTeapotMesh.h"
+
 #ifdef __linux__
 #include <GL/glew.h>
 #else
@@ -220,6 +222,68 @@ void buildCylinderMesh(MeshBuffer& mesh, float radius, float height, int slices)
     mesh.upload(vertices, indices);
 }
 
+void buildConeMesh(MeshBuffer& mesh, float base, float height, int slices, int stacks) {
+    if (slices < 3) slices = 3;
+    if (stacks < 1) stacks = 1;
+    const float pi = 3.14159265358979323846f;
+    std::vector<VertexPN> vertices;
+    std::vector<unsigned int> indices;
+
+    float rSlope = base / height;
+    float nLen = sqrtf(1.0f + rSlope * rSlope);
+    float nz = rSlope / nLen;
+    float nRad = 1.0f / nLen;
+
+    for (int j = 0; j <= stacks; ++j) {
+        float frac = float(j) / float(stacks);
+        float z = height * frac;
+        float r = base * (1.0f - frac);
+
+        for (int i = 0; i <= slices; ++i) {
+            float theta = float(i) * 2.0f * pi / float(slices);
+            float c = cosf(theta), s = sinf(theta);
+            float x = r * c;
+            float y = r * s;
+            float nx = nRad * c;
+            float ny = nRad * s;
+            vertices.push_back({x, y, z, nx, ny, nz});
+        }
+    }
+
+    for (int j = 0; j < stacks; ++j) {
+        for (int i = 0; i < slices; ++i) {
+            unsigned int idx0 = static_cast<unsigned int>(j * (slices + 1) + i);
+            unsigned int idx1 = static_cast<unsigned int>(j * (slices + 1) + i + 1);
+            unsigned int idx2 = static_cast<unsigned int>((j + 1) * (slices + 1) + i);
+            unsigned int idx3 = static_cast<unsigned int>((j + 1) * (slices + 1) + i + 1);
+
+            indices.push_back(idx0);
+            indices.push_back(idx1);
+            indices.push_back(idx3);
+
+            indices.push_back(idx0);
+            indices.push_back(idx3);
+            indices.push_back(idx2);
+        }
+    }
+
+    // Base cap at z = 0
+    unsigned int baseCenterIdx = static_cast<unsigned int>(vertices.size());
+    vertices.push_back({0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f});
+    unsigned int baseStartIdx = static_cast<unsigned int>(vertices.size());
+    for (int i = 0; i <= slices; ++i) {
+        float theta = float(i) * 2.0f * pi / float(slices);
+        vertices.push_back({base * cosf(theta), base * sinf(theta), 0.0f, 0.0f, 0.0f, -1.0f});
+    }
+    for (int i = 0; i < slices; ++i) {
+        indices.push_back(baseCenterIdx);
+        indices.push_back(baseStartIdx + i + 1);
+        indices.push_back(baseStartIdx + i);
+    }
+
+    mesh.upload(vertices, indices);
+}
+
 void buildTorusMesh(MeshBuffer& mesh, float innerRadius, float outerRadius, int sides, int rings) {
     if (sides < 4) sides = 4;
     if (rings < 4) rings = 4;
@@ -229,19 +293,19 @@ void buildTorusMesh(MeshBuffer& mesh, float innerRadius, float outerRadius, int 
     const float pi = 3.14159265358979323846f;
 
     for (int i = 0; i <= rings; ++i) {
-        float u = float(i) * 2.0f * pi / float(rings);
-        float cu = cosf(u), su = sinf(u);
+        float phi = float(i) * 2.0f * pi / float(rings);
+        float cphi = cosf(phi), sphi = sinf(phi);
 
         for (int j = 0; j <= sides; ++j) {
-            float v = float(j) * 2.0f * pi / float(sides);
-            float cv = cosf(v), sv = sinf(v);
+            float psi = float(j) * 2.0f * pi / float(sides);
+            float cpsi = cosf(psi), spsi = sinf(psi);
 
-            float px = (outerRadius + innerRadius * cv) * cu;
-            float py = innerRadius * sv;
-            float pz = (outerRadius + innerRadius * cv) * su;
-            float nx = cv * cu;
-            float ny = sv;
-            float nz = cv * su;
+            float px = (outerRadius + innerRadius * cpsi) * cphi;
+            float py = (outerRadius + innerRadius * cpsi) * sphi;
+            float pz = innerRadius * spsi;
+            float nx = cpsi * cphi;
+            float ny = cpsi * sphi;
+            float nz = spsi;
 
             vertices.push_back({px, py, pz, nx, ny, nz});
         }
@@ -267,91 +331,10 @@ void buildTorusMesh(MeshBuffer& mesh, float innerRadius, float outerRadius, int 
     mesh.upload(vertices, indices);
 }
 
-// Parametric Trefoil Knot / Teapot Shape
+// Martin Newell / FreeGLUT Utah Teapot Bézier Patch Shape
 void buildTeapotMesh(MeshBuffer& mesh, float scale, int grid) {
-    if (grid < 8) grid = 8;
-    int slices = grid * 6;
-    int stacks = grid * 2;
-
-    std::vector<VertexPN> vertices;
-    std::vector<unsigned int> indices;
-    const float pi = 3.14159265358979323846f;
-
-    // Parametric Trefoil Knot with smooth Frenet-Serret frame normals
-    for (int i = 0; i <= slices; ++i) {
-        float t = float(i) * 2.0f * pi / float(slices);
-
-        // Trefoil curve
-        float r = 0.8f + 0.4f * cosf(3.0f * t);
-        float cx = scale * r * cosf(2.0f * t);
-        float cy = scale * (0.35f * sinf(3.0f * t));
-        float cz = scale * r * sinf(2.0f * t);
-
-        // Numerical tangent
-        float dt = 0.001f;
-        float tNext = t + dt;
-        float rNext = 0.8f + 0.4f * cosf(3.0f * tNext);
-        float tx = (scale * rNext * cosf(2.0f * tNext) - cx) / dt;
-        float ty = (scale * (0.35f * sinf(3.0f * tNext)) - cy) / dt;
-        float tz = (scale * rNext * sinf(2.0f * tNext) - cz) / dt;
-        float tLen = sqrtf(tx * tx + ty * ty + tz * tz);
-        tx /= tLen;
-        ty /= tLen;
-        tz /= tLen;
-
-        // Normal and Binormal vectors
-        float nx = -tz;
-        float ny = 0.0f;
-        float nz = tx;
-        float nLen = sqrtf(nx * nx + nz * nz);
-        if (nLen < 0.0001f) {
-            nx = 1.0f;
-            nz = 0.0f;
-        } else {
-            nx /= nLen;
-            nz /= nLen;
-        }
-        float bx = ty * nz - tz * ny;
-        float by = tz * nx - tx * nz;
-        float bz = tx * ny - ty * nx;
-
-        float tubeRadius = 0.35f * scale;
-
-        for (int j = 0; j <= stacks; ++j) {
-            float theta = float(j) * 2.0f * pi / float(stacks);
-            float cTheta = cosf(theta);
-            float sTheta = sinf(theta);
-
-            float dirX = nx * cTheta + bx * sTheta;
-            float dirY = ny * cTheta + by * sTheta;
-            float dirZ = nz * cTheta + bz * sTheta;
-
-            float px = cx + tubeRadius * dirX;
-            float py = cy + tubeRadius * dirY;
-            float pz = cz + tubeRadius * dirZ;
-
-            vertices.push_back({px, py, pz, dirX, dirY, dirZ});
-        }
-    }
-
-    for (int i = 0; i < slices; ++i) {
-        for (int j = 0; j < stacks; ++j) {
-            unsigned int idx0 = static_cast<unsigned int>(i * (stacks + 1) + j);
-            unsigned int idx1 = static_cast<unsigned int>(i * (stacks + 1) + j + 1);
-            unsigned int idx2 = static_cast<unsigned int>((i + 1) * (stacks + 1) + j);
-            unsigned int idx3 = static_cast<unsigned int>((i + 1) * (stacks + 1) + j + 1);
-
-            indices.push_back(idx0);
-            indices.push_back(idx1);
-            indices.push_back(idx3);
-
-            indices.push_back(idx0);
-            indices.push_back(idx3);
-            indices.push_back(idx2);
-        }
-    }
-
-    mesh.upload(vertices, indices);
+    int subDivs = (grid > 0) ? grid : 7;
+    generateUtahTeapotMesh(mesh, scale, subDivs);
 }
 
 void buildGroundPlaneMesh(MeshBuffer& mesh, float extent, float yLevel) {

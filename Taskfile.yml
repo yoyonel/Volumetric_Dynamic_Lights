@@ -71,6 +71,17 @@ tasks:
       - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^src/' 'src/.*'
       - echo "✅ Full clang-tidy analysis complete."
 
+  tidy:report:
+    desc: 'Generate comprehensive Clang-Tidy diagnostics report (.diagnostics/tidy_report.md)'
+    cmds:
+      - python3 scripts/diagnostics_tool.py --report
+
+  tidy:fix:
+    desc: 'Apply safe programmatic Clang-Tidy auto-fixes and reformat'
+    cmds:
+      - python3 scripts/diagnostics_tool.py --fix-safe
+      - task: fmt
+
   lint:
     desc: 'Fast incremental lint (formatting check + cppcheck + clang-tidy)'
     cmds:
@@ -79,15 +90,31 @@ tasks:
       - task: tidy
 
   lint:clean:
-    desc: 'Clean all lint and analysis caches (.lint_cache, .cppcheck_cache)'
+    desc: 'Clean all lint and analysis caches (.lint_cache, .cppcheck_cache, .diagnostics)'
     cmds:
-      - rm -rf .lint_cache .cppcheck_cache
+      - rm -rf .lint_cache .cppcheck_cache .diagnostics
       - echo "🧹 Lint caches cleared."
 
   check:
     desc: 'Alias for task lint'
     cmds:
       - task: lint
+
+  test:golden:
+    desc: 'Run deterministic golden reference visual regression tests'
+    cmds:
+      - python3 scripts/test_stress_fullscreen_golden.py
+      - echo "✅ Golden reference regression tests passed."
+
+  ci:
+    desc: 'Full Continuous Integration pipeline (lint + build + golden tests)'
+    cmds:
+      - task: fmt:check
+      - task: cppcheck
+      - task: tidy
+      - make build
+      - task: test:golden
+      - echo "🎉 CI Pipeline successfully completed!"
 
   loc:
     desc: 'Count lines of code in domain sources'

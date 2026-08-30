@@ -1,10 +1,10 @@
 #include "scene/Scene.h"
 
 PointLightState gPointLights[MAX_SCENE_LIGHTS] = {
-    // Light 0: Warm golden main key light
-    {true, {1.0f, 0.70f, 0.40f}, 1.2f, {2.7f, 1.5f, 3.0f}, 7.0f, 2.0f, false, true, 0},
-    // Light 1: Cool cyan accent fill light
-    {true, {0.30f, 0.70f, 1.0f}, 0.8f, {-2.5f, 1.8f, -1.0f}, 6.0f, 1.5f, false, true, 1},
+    // Light 0: Warm golden main key light (baseline reference)
+    {true, {1.0f, 0.50f, 0.25f}, 2.8f, {2.7f, 1.5f, 3.0f}, 7.0f, 2.0f, false, true, 0},
+    // Light 1: Cool cyan accent fill light (toggleable)
+    {false, {0.30f, 0.70f, 1.0f}, 0.8f, {-2.5f, 1.8f, -1.0f}, 6.0f, 1.5f, false, true, 1},
     // Light 2: Magenta rim light (toggleable)
     {false, {0.90f, 0.30f, 0.80f}, 0.6f, {0.0f, 3.0f, -3.5f}, 5.5f, 1.2f, false, true, 0},
     // Light 3: Emerald green accent light (toggleable)
@@ -37,7 +37,7 @@ void SceneGeometryManager::updateIfDirty() {
     }
 
     if (m_cachedCylinderSlices != gSceneTessConfig.cylinderSlices) {
-        buildCylinderMesh(m_cylinderMesh, 0.1f, 10.0f, gSceneTessConfig.cylinderSlices);
+        buildConeMesh(m_cylinderMesh, 0.1f, 10.0f, gSceneTessConfig.cylinderSlices, 10);
         m_cachedCylinderSlices = gSceneTessConfig.cylinderSlices;
     }
 
@@ -63,7 +63,7 @@ void SceneGeometryManager::render(GLuint objectMatUniform) {
     matT.setTranslation(Vector3(3.0f, 0.0f, 3.0f));
     glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
     m_teapotMesh.draw();
-    gSceneGeometryStats.record("Teapot / Knot", m_teapotMesh.getVertexCount(), m_teapotMesh.getTriangleCount());
+    gSceneGeometryStats.record("Utah Teapot", m_teapotMesh.getVertexCount(), m_teapotMesh.getTriangleCount());
 
     // 3. Smooth Torus
     glColor3f(1.0f, 1.0f, 1.0f);
@@ -72,14 +72,16 @@ void SceneGeometryManager::render(GLuint objectMatUniform) {
     m_torusMesh.draw();
     gSceneGeometryStats.record("Smooth Torus", m_torusMesh.getVertexCount(), m_torusMesh.getTriangleCount());
 
-    // 4. 16 Modern Vertical Cylinders (Pillars)
+    // 4. 16 Modern Vertical Cones (Pillars)
     glColor3f(1.0f, 1.0f, 1.0f);
+    Matrix4 matR;
+    matR.setXRotation(90.0f * (3.14159265358979323846f / 180.0f));
     for (int i = 0; i < 16; ++i) {
-        matT.setTranslation(Vector3(-1.0f + float(i) * 0.4f, 0.0f, 5.0f));
-        glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
+        matT.setTranslation(Vector3(-1.0f + float(i) * 0.4f, 5.0f, 5.0f));
+        Matrix4 mat = matT * matR;
+        glUniformMatrix4fv(objectMatUniform, 1, false, mat.toFloatPtr());
         m_cylinderMesh.draw();
-        gSceneGeometryStats.record("Cylinder Column", m_cylinderMesh.getVertexCount(),
-                                   m_cylinderMesh.getTriangleCount());
+        gSceneGeometryStats.record("Cone Column", m_cylinderMesh.getVertexCount(), m_cylinderMesh.getTriangleCount());
     }
 
     // 5. Infinite Ground Plane

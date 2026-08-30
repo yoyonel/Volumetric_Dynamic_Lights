@@ -1,0 +1,13 @@
+CompileFlags:
+  CompilationDatabase: "build"
+  Add:
+    - "-D__linux__=1"
+    - "-Isrc"
+    - "-Ideps/imgui"
+    - "-Ideps/imgui/backends"
+    - "-Wno-unknown-pragmas"
+
+Diagnostics:
+  UnusedIncludes: Strict
+  ClangTidy:
+    FastCheckFilter: Loose

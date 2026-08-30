@@ -1,0 +1,34 @@
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ['--maxkb=5000']
+
+  - repo: local
+    hooks:
+      - id: clang-format-check
+        name: Clang-Format Style Check
+        entry: task fmt:check
+        language: system
+        files: \.(cpp|h|hpp|c)$
+        pass_filenames: false
+
+      - id: cppcheck
+        name: Cppcheck Static Analysis
+        entry: task cppcheck
+        language: system
+        files: \.(cpp|h|hpp|c)$
+        pass_filenames: false
+
+      - id: clang-tidy
+        name: Clang-Tidy Diagnostics
+        entry: task tidy
+        language: system
+        files: \.(cpp|h|hpp|c)$
+        pass_filenames: false

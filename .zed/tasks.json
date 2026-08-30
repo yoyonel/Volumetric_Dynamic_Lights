@@ -1,0 +1,56 @@
+[
+  {
+    "label": "CI: Full Pipeline (task ci)",
+    "command": "task",
+    "args": ["ci"],
+    "tags": ["ci", "test"]
+  },
+  {
+    "label": "Build Application (make build)",
+    "command": "make",
+    "args": ["build"],
+    "tags": ["build"]
+  },
+  {
+    "label": "Run Application (make run)",
+    "command": "make",
+    "args": ["run"],
+    "tags": ["run"]
+  },
+  {
+    "label": "Benchmark (make bench)",
+    "command": "make",
+    "args": ["bench"],
+    "tags": ["bench"]
+  },
+  {
+    "label": "Quality: Check All Linters (task check)",
+    "command": "task",
+    "args": ["check"],
+    "tags": ["check", "lint"]
+  },
+  {
+    "label": "Quality: Generate Clang-Tidy Report (task tidy:report)",
+    "command": "task",
+    "args": ["tidy:report"],
+    "tags": ["diagnostics", "report"]
+  },
+  {
+    "label": "Quality: Apply Safe Clang-Tidy Fixes (task tidy:fix)",
+    "command": "task",
+    "args": ["tidy:fix"],
+    "tags": ["autofix", "modernize"]
+  },
+  {
+    "label": "Test: Visual Golden Regression (task test:golden)",
+    "command": "task",
+    "args": ["test:golden"],
+    "tags": ["test", "golden"]
+  },
+  {
+    "label": "Format: In-Place Format (task fmt)",
+    "command": "task",
+    "args": ["fmt"],
+    "tags": ["format"]
+  }
+]

@@ -1,0 +1,56 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ master, main, Volumetric_Dynamic_Lights ]
+  pull_request:
+    branches: [ master, main, Volumetric_Dynamic_Lights ]
+
+jobs:
+  build-and-lint:
+    name: Build, Lint & Verify Golden References
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            clang \
+            clang-format \
+            clang-tidy \
+            cppcheck \
+            freeglut3-dev \
+            libglew-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxi-dev \
+            python3-pip \
+            python3-pil \
+            python3-numpy \
+            xvfb
+
+      - name: Install Go-Task
+        run: |
+          sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin
+
+      - name: Run Linters & Static Analysis (task check)
+        run: |
+          mkdir -p build && cd build && cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .. && cd ..
+          task check
+
+      - name: Build Application (Release)
+        run: |
+          make build
+
+      - name: Run Headless Golden Reference Regression Tests
+        run: |
+          xvfb-run -s "-screen 0 1920x1200x24" task test:golden

@@ -128,6 +128,7 @@ extern SceneGeometryStats gSceneGeometryStats;
 // Modern Mesh Builders (VAO/VBO/IBO)
 void buildSphereMesh(MeshBuffer& mesh, float radius, int slices = 36, int stacks = 36);
 void buildCylinderMesh(MeshBuffer& mesh, float radius, float height, int slices = 32);
+void buildConeMesh(MeshBuffer& mesh, float base, float height, int slices = 10, int stacks = 10);
 void buildTorusMesh(MeshBuffer& mesh, float innerRadius, float outerRadius, int sides = 36, int rings = 36);
 void buildTeapotMesh(MeshBuffer& mesh, float scale = 1.0f, int grid = 6);
 void buildGroundPlaneMesh(MeshBuffer& mesh, float extent = 100.0f, float yLevel = -2.0f);

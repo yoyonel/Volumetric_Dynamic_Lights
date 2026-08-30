@@ -21,31 +21,39 @@ PipelineRenderer::~PipelineRenderer() {
 }
 
 bool PipelineRenderer::captureScreenshotPNG(const char* filepath, int width, int height) {
-    std::vector<unsigned char> pixels(size_t(width) * size_t(height) * 3);
+    const size_t rowSize = static_cast<size_t>(width) * 3;
+    const size_t totalSize = rowSize * static_cast<size_t>(height);
+    std::vector<unsigned char> pixels(totalSize);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadBuffer(GL_BACK);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
 
-    std::vector<unsigned char> flipped(size_t(width) * size_t(height) * 3);
+    std::vector<unsigned char> flipped(totalSize);
     for (int y = 0; y < height; ++y) {
-        int srcRow = height - 1 - y;
-        memcpy(&flipped[size_t(y) * size_t(width) * 3], &pixels[size_t(srcRow) * size_t(width) * 3], size_t(width) * 3);
+        const int srcRow = height - 1 - y;
+        const unsigned char* srcPtr = pixels.data() + static_cast<size_t>(srcRow) * rowSize;
+        unsigned char* dstPtr = flipped.data() + static_cast<size_t>(y) * rowSize;
+        std::memcpy(dstPtr, srcPtr, rowSize);
     }
 
     return stbi_write_png(filepath, width, height, 3, flipped.data(), width * 3) != 0;
 }
 
 bool PipelineRenderer::dumpTexturePNG(const char* filepath, GLuint texId, int width, int height) {
-    std::vector<unsigned char> pixels(size_t(width) * size_t(height) * 3);
+    const size_t rowSize = static_cast<size_t>(width) * 3;
+    const size_t totalSize = rowSize * static_cast<size_t>(height);
+    std::vector<unsigned char> pixels(totalSize);
     glBindTexture(GL_TEXTURE_2D, texId);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    std::vector<unsigned char> flipped(size_t(width) * size_t(height) * 3);
+    std::vector<unsigned char> flipped(totalSize);
     for (int y = 0; y < height; ++y) {
-        int srcRow = height - 1 - y;
-        memcpy(&flipped[size_t(y) * size_t(width) * 3], &pixels[size_t(srcRow) * size_t(width) * 3], size_t(width) * 3);
+        const int srcRow = height - 1 - y;
+        const unsigned char* srcPtr = pixels.data() + static_cast<size_t>(srcRow) * rowSize;
+        unsigned char* dstPtr = flipped.data() + static_cast<size_t>(y) * rowSize;
+        std::memcpy(dstPtr, srcPtr, rowSize);
     }
 
     return stbi_write_png(filepath, width, height, 3, flipped.data(), width * 3) != 0;
