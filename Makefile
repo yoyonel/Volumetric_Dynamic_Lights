@@ -11,6 +11,7 @@ build:
 	@mkdir -p $(BUILD_DIR)
 	@cd $(BUILD_DIR) && cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
 	@$(MAKE) -C $(BUILD_DIR)
+	@cp -ru assets $(BUILD_DIR)/
 
 # Run with all optimizations enabled by default (160+ FPS)
 run: build
