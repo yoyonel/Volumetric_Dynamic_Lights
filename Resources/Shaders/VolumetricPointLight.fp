@@ -21,6 +21,7 @@ uniform float4 noiseTexturesSize;
 uniform float2 noiseOffset;
 
 uniform float4 rtResolutionAndInv;
+uniform int numRaymarchSteps;
 
 
 // ad-hoc Attenuation
@@ -114,7 +115,8 @@ void main()
 
     // Ray march
     const float tScat = 0.08;
-    const float stepLen = 1.0/11.0;
+    int steps = (numRaymarchSteps > 0) ? numRaymarchSteps : 11;
+    float stepLen = 1.0 / float(steps);
 
     float stepLenWorld = stepLen * (endDepth - startDepth);
     float3 stepVec = stepLenWorld * viewVecNorm;

@@ -3,16 +3,52 @@
 
 #ifdef __linux__
 #include <GL/glew.h>
-
-#include <GL/freeglut.h>
-#include <GL/glut.h>
 #else
 #include <glew/glew.h>
-
-#include <glut/glut.h>
 #endif
 
 #include "math/MathLib.h"
+#include "render/OGLShapes.h"
+
+struct SceneTessellationConfig {
+    int cylinderSlices = 32;
+    int sphereSlices = 36;
+    int sphereStacks = 36;
+    int torusSides = 36;
+    int torusRings = 36;
+    int teapotGrid = 6;
+};
+
+extern SceneTessellationConfig gSceneTessConfig;
+
+class SceneGeometryManager {
+   public:
+    static SceneGeometryManager& getInstance() {
+        static SceneGeometryManager instance;
+        return instance;
+    }
+
+    void init();
+    void updateIfDirty();
+    void render(GLuint objectMatUniform);
+
+   private:
+    SceneGeometryManager() = default;
+
+    MeshBuffer m_sphereMesh;
+    MeshBuffer m_teapotMesh;
+    MeshBuffer m_torusMesh;
+    MeshBuffer m_cylinderMesh;
+    MeshBuffer m_groundMesh;
+
+    int m_cachedCylinderSlices = -1;
+    int m_cachedSphereSlices = -1;
+    int m_cachedSphereStacks = -1;
+    int m_cachedTorusSides = -1;
+    int m_cachedTorusRings = -1;
+    int m_cachedTeapotGrid = -1;
+    bool m_initialized = false;
+};
 
 struct PointLightState {
     float colorRGB[3] = {4.0f * 0.7f, 2.0f * 0.7f, 1.0f * 0.7f};

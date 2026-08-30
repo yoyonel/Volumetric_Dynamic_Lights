@@ -45,12 +45,20 @@ stress-fullscreen-fast: build
 
 # Golden reference frame verification across all targets (static & animated)
 test-fullscreen-golden: build
-	@python3 scripts/test_stress_fullscreen_golden.py
+	@$(ENV_PERF) python3 scripts/test_stress_fullscreen_golden.py
 
 test-golden: test-fullscreen-golden
 
-capture-golden: build
-	@python3 scripts/capture_golden_references.py
+# Interactive recording & frame-by-frame review with MPV
+record: build
+	@python3 scripts/record_and_review_artifacts.py
+
+# Interactive recording in Fast Quarter-Res mode with Gallium HUD + gamemode
+record-fast: build
+	@env vblank_mode=0 __GL_SYNC_TO_VBLANK=0 GALLIUM_HUD_PERIOD=0.15 GALLIUM_HUD="cpu;fps;N vertices submitted" mesa_glthread=true python3 scripts/record_and_review_artifacts.py --gamemode --res-div 4 --fullscreen --width 1920 --height 1200
+
+review:
+	@python3 scripts/record_and_review_artifacts.py --review-only
 
 # Code quality & static analysis (Go-Task integration)
 fmt:

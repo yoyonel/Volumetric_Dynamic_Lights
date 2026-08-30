@@ -31,7 +31,7 @@ struct AppConfig {
     int cubeShadowResIndex = 2;   // 0: 64, 1: 128, 2: 256, 3: 512, 4: 1024
     bool useVolumetric = true;
     bool useBlur = true;
-    bool useTAA = false;
+    bool useTAA = true;
     bool useTemporalNoise = true;
     bool movingLight = false;
     bool enableEarlyOut = true;

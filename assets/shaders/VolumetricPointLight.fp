@@ -21,6 +21,7 @@ uniform float4 noiseTexturesSize;
 uniform float2 noiseOffset;
 uniform float4 rtResolutionAndInv;
 uniform float phaseAnisotropy;
+uniform int numRaymarchSteps;
 
 // Henyey-Greenstein Normalized Phase Function (phase == 1.0 when g == 0.0)
 float henyeyGreensteinPhase(float cosTheta, float g)
@@ -122,7 +123,8 @@ void main()
 
     // Ray march
     const float tScat = 0.08;
-    const float stepLen = 1.0/11.0;
+    int steps = (numRaymarchSteps > 0) ? numRaymarchSteps : 11;
+    float stepLen = 1.0 / float(steps);
 
     float stepLenWorld = stepLen * (endDepth - startDepth);
     float3 stepVec = stepLenWorld * viewVecNorm;

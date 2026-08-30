@@ -1,10 +1,48 @@
 #include "scene/Scene.h"
 
 PointLightState gPointLight;
+SceneTessellationConfig gSceneTessConfig;
 
-void renderSceneGeometry(GLuint objectMatUniform) {
+void SceneGeometryManager::init() {
+    updateIfDirty();
+    m_initialized = true;
+}
+
+void SceneGeometryManager::updateIfDirty() {
+    if (m_cachedSphereSlices != gSceneTessConfig.sphereSlices ||
+        m_cachedSphereStacks != gSceneTessConfig.sphereStacks) {
+        buildSphereMesh(m_sphereMesh, 1.0f, gSceneTessConfig.sphereSlices, gSceneTessConfig.sphereStacks);
+        m_cachedSphereSlices = gSceneTessConfig.sphereSlices;
+        m_cachedSphereStacks = gSceneTessConfig.sphereStacks;
+    }
+
+    if (m_cachedTeapotGrid != gSceneTessConfig.teapotGrid) {
+        buildTeapotMesh(m_teapotMesh, 1.0f, gSceneTessConfig.teapotGrid);
+        m_cachedTeapotGrid = gSceneTessConfig.teapotGrid;
+    }
+
+    if (m_cachedTorusSides != gSceneTessConfig.torusSides || m_cachedTorusRings != gSceneTessConfig.torusRings) {
+        buildTorusMesh(m_torusMesh, 0.5f, 2.0f, gSceneTessConfig.torusSides, gSceneTessConfig.torusRings);
+        m_cachedTorusSides = gSceneTessConfig.torusSides;
+        m_cachedTorusRings = gSceneTessConfig.torusRings;
+    }
+
+    if (m_cachedCylinderSlices != gSceneTessConfig.cylinderSlices) {
+        buildCylinderMesh(m_cylinderMesh, 0.1f, 10.0f, gSceneTessConfig.cylinderSlices);
+        m_cachedCylinderSlices = gSceneTessConfig.cylinderSlices;
+    }
+
+    if (!m_groundMesh.isValid()) {
+        buildGroundPlaneMesh(m_groundMesh, 100.0f, -2.0f);
+    }
+}
+
+void SceneGeometryManager::render(GLuint objectMatUniform) {
+    updateIfDirty();
+
     Matrix4 mat;
 
+    // 1. Smooth Sphere
     glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
     glTranslatef(1.0f, 0.0f, 1.0f);
@@ -13,9 +51,11 @@ void renderSceneGeometry(GLuint objectMatUniform) {
         matT.setTranslation(Vector3(1.0f, 0.0f, 1.0f));
         glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
     }
-    glutSolidSphere(1.0, 20, 20);
+    m_sphereMesh.draw();
     glPopMatrix();
+    gSceneGeometryStats.record("Smooth Sphere", m_sphereMesh.getVertexCount(), m_sphereMesh.getTriangleCount());
 
+    // 2. Utah Teapot / Knot
     glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
     glTranslatef(3.0f, 0.0f, 3.0f);
@@ -24,9 +64,11 @@ void renderSceneGeometry(GLuint objectMatUniform) {
         matT.setTranslation(Vector3(3.0f, 0.0f, 3.0f));
         glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
     }
-    glutSolidTeapot(1.0);
+    m_teapotMesh.draw();
     glPopMatrix();
+    gSceneGeometryStats.record("Teapot / Knot", m_teapotMesh.getVertexCount(), m_teapotMesh.getTriangleCount());
 
+    // 3. Smooth Torus
     glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
     glTranslatef(6.0f, 0.0f, 5.0f);
@@ -35,44 +77,34 @@ void renderSceneGeometry(GLuint objectMatUniform) {
         matT.setTranslation(Vector3(6.0f, 0.0f, 5.0f));
         glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
     }
-    glutSolidTorus(0.5, 2.0, 20.0, 20.0);
+    m_torusMesh.draw();
     glPopMatrix();
+    gSceneGeometryStats.record("Smooth Torus", m_torusMesh.getVertexCount(), m_torusMesh.getTriangleCount());
 
+    // 4. 16 Modern Vertical Cylinders (Pillars)
     glColor3f(1.0f, 1.0f, 1.0f);
     for (int i = 0; i < 16; ++i) {
         glPushMatrix();
-        glTranslatef(-1.0f + float(i) * 0.4f, 5.0f, 5.0f);
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+        glTranslatef(-1.0f + float(i) * 0.4f, 0.0f, 5.0f);
         {
             Matrix4 matT;
-            matT.setTranslation(Vector3(-1.0f + float(i) * 0.4f, 5.0f, 5.0f));
-            Matrix4 matR;
-            matR.setXRotation(90.0f * DEG2RAD);
-            mat = matT * matR;
-            glUniformMatrix4fv(objectMatUniform, 1, false, mat.toFloatPtr());
+            matT.setTranslation(Vector3(-1.0f + float(i) * 0.4f, 0.0f, 5.0f));
+            glUniformMatrix4fv(objectMatUniform, 1, false, matT.toFloatPtr());
         }
-        glutSolidCone(0.1, 10.0, 10, 10);
+        m_cylinderMesh.draw();
         glPopMatrix();
+        gSceneGeometryStats.record("Cylinder Column", m_cylinderMesh.getVertexCount(),
+                                   m_cylinderMesh.getTriangleCount());
     }
 
+    // 5. Infinite Ground Plane
     glColor3f(0.9f, 0.9f, 0.9f);
     mat.identity();
     glUniformMatrix4fv(objectMatUniform, 1, false, mat.toFloatPtr());
-    {
-        const float edgem = -100.0f;
-        const float edgep = 100.0f;
-        const float groundVertices[12] = {edgem, -2.0f, edgem, edgem, -2.0f, edgep,
-                                          edgep, -2.0f, edgep, edgep, -2.0f, edgem};
-        const float groundNormals[12] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    m_groundMesh.draw();
+    gSceneGeometryStats.record("Ground Plane", m_groundMesh.getVertexCount(), m_groundMesh.getTriangleCount());
+}
 
-        glEnableClientState(GL_VERTEX_ARRAY);
-        glEnableClientState(GL_NORMAL_ARRAY);
-        glVertexPointer(3, GL_FLOAT, 0, groundVertices);
-        glNormalPointer(GL_FLOAT, 0, groundNormals);
-
-        glDrawArrays(GL_QUADS, 0, 4);
-
-        glDisableClientState(GL_NORMAL_ARRAY);
-        glDisableClientState(GL_VERTEX_ARRAY);
-    }
+void renderSceneGeometry(GLuint objectMatUniform) {
+    SceneGeometryManager::getInstance().render(objectMatUniform);
 }

@@ -27,10 +27,10 @@
 
 ### Axe 1 : Modernisation du Pipeline Rendu (GL 3.3+ Core Profile Prep)
 
-- [ ] **Tâche 1.1 : Remplacement de l'Immediate Mode (`glBegin` / `glEnd`)**
-  - **Problème** : `renderScreenQuad()` utilise encore `glBegin(GL_QUADS)` qui provoque des stalls driver CPU-GPU sur chaque passe.
-  - **Solution** : Créer un VAO/VBO statique pour un **Fullscreen Triangle** (ou Quad) projeté directement en NDC (`[-1, 1]`).
-  - **Fichiers cibles** : [`src/render/OGLShapes.cpp`](../src/render/OGLShapes.cpp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 1.1 : Remplacement de l'Immediate Mode & Primitives GLUT par VAO/VBO/EBO**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Classe `MeshBuffer` encapsulant `VAO + VBO + EBO`, rendu indexé `glDrawElements`, générateurs paramétriques natifs (`buildSphereMesh`, `buildCylinderMesh`, `buildTorusMesh`, `buildTeapotMesh`, `buildGroundPlaneMesh`), `renderScreenQuad` sur VAO/VBO statique. Élimination totale de GLUT / GLU pour la géométrie.
+  - **Fichiers** : [`src/render/OGLShapes.h/.cpp`](../src/render/OGLShapes.h), [`src/scene/Scene.h/.cpp`](../src/scene/Scene.h).
 
 - [ ] **Tâche 1.2 : Élimination de la pile matricielle fixe OpenGL**
   - **Problème** : Dépendance résiduelle à `glMatrixMode(GL_PROJECTION)`, `glPushMatrix()`, `glLoadMatrixf()` et `gl_ModelViewProjectionMatrix` dans `Shader.vp`.
@@ -55,17 +55,19 @@
   - **Objectif** : Permettre l'accumulation volumétrique de $N$ sources lumineuses dynamiques (boucle de raymarching multi-light ou passe additive).
   - **Fichiers cibles** : [`src/scene/Scene.h`](../src/scene/Scene.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
 
-- [ ] **Tâche 2.3 : Joint Bilateral Upsampling Guidé (Normales + Profondeurs)**
-  - **Objectif** : Éliminer les légers artefacts de dispersion sur les arêtes complexes en combinant la discontinuité de profondeur et la discontinuité de normale géométrique.
-  - **Fichiers cibles** : [`assets/shaders/bilatDirBlur2.fp`](../assets/shaders/bilatDirBlur2.fp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 2.3 : Joint Bilateral Upsampling Guidé (Normales + Profondeurs)**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Sur-échantillonnage 4-taps basse résolution pondéré par la profondeur HD dans `composite.fp` avec liaison des textures de profondeur HD/Low-Res dans `PipelineRenderer.cpp`.
+  - **Fichiers** : [`assets/shaders/composite.fp`](../assets/shaders/composite.fp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
 
 ---
 
 ### Axe 3 : Modern C++14/17, RAII & Nettoyage MathLib
 
-- [ ] **Tâche 3.1 : Gestion de la mémoire par Smart Pointers (RAII strict)**
-  - **Objectif** : Remplacer `FrameBufferObject* lpMainFBO` et `CubeBufferObject* cubeShadow` par `std::unique_ptr<FrameBufferObject>` pour éliminer toute gestion manuelle `new`/`delete`.
-  - **Fichiers cibles** : [`src/pipeline/PipelineRenderer.h`](../src/pipeline/PipelineRenderer.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 3.1 : Gestion de la mémoire par Smart Pointers (RAII strict)**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Tous les FBO (`lpMainFBO`, `lpVolumetricFBO`, `lpHalfResDepthFBO`, `cubeShadow`) sont encapsulés dans des `std::unique_ptr` avec libération automatique.
+  - **Fichiers** : [`src/pipeline/PipelineRenderer.h`](../src/pipeline/PipelineRenderer.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
 
 - [ ] **Tâche 3.2 : Modernisation de MathLib**
   - **Objectif** :
@@ -89,9 +91,10 @@
   - **Contenu** : Explication de l'intégration `.clang-tidy`, `compile_commands.json` généré automatiquement et raccourcis Taskfile.
   - **Fichiers cibles** : [`docs/zed_and_tooling_guide.md`](./zed_and_tooling_guide.md).
 
-- [ ] **Tâche 4.3 : Automatisation des rapports de performance comparatifs**
-  - **Contenu** : Script Python générant automatiquement un tableau Markdown comparatif des FPS / Frametimes à chaque commit clé.
-  - **Fichiers cibles** : [`scripts/benchmark_compare.py`](../scripts/benchmark_compare.py).
+- [x] **Tâche 4.3 : Outillage Vidéo et Profiling Géométrique Temps Réel**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Scripts d'enregistrement interactif et extraction MPV (`scripts/record_and_review_artifacts.py`, cible `make record-fast`), plus tableau de bord temps réel ImGui (`SceneGeometryStats`) affichant draw calls, triangles, sommets et sliders de tessellation.
+  - **Fichiers** : [`scripts/record_and_review_artifacts.py`](../scripts/record_and_review_artifacts.py), [`src/pipeline/AppUI.cpp`](../src/pipeline/AppUI.cpp).
 
 ---
 

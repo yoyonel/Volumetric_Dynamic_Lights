@@ -79,6 +79,12 @@ class PipelineRenderer {
     const FrameBufferObject* getMainFBO() const { return lpMainFBO.get(); }
     const FrameBufferObject* getVolumetricFBO(int idx) const { return lpVolumetricFBO[idx].get(); }
     const FrameBufferObject* getHalfResDepthFBO(int idx) const { return lpHalfResDepthFBO[idx].get(); }
+    const FrameBufferObject* getFinalVolumetricFBO() const {
+        if (volumetricBlur > 0 && lpTempHalfResColorFBO[1]) {
+            return lpTempHalfResColorFBO[1].get();
+        }
+        return getCurVolumetricFBO();
+    }
     int getCurrentVolumetricFboId() const { return currentVolumetricFboId; }
 
     // Shaders getters
@@ -90,8 +96,9 @@ class PipelineRenderer {
     bool useTemporalNoise = true;
     int useTemporalUpsampling = 2;  // 0=Off, 1=Blend, 2=TAA Upsampling
     int volumetricBlur = 2;         // 0=Off, 1=5-tap Bilateral, 2=9-tap Bilateral
-    float maxCurrentFrameContribution = 0.3f;
+    float maxCurrentFrameContribution = 0.5f;
     float phaseAnisotropy = 0.0f;  // Mie scattering anisotropy (-1 to 1)
+    int numRaymarchSteps = 11;     // Raymarching step count [4..64]
     bool depthAsRGBA = false;
 
    private:
@@ -105,7 +112,7 @@ class PipelineRenderer {
     void renderVolumetricLightPass(const VolumetricRaymarchParams& params);
     void renderTemporalUpsamplingPass(const TemporalUpsampleParams& params);
     void renderBilateralBlurPass();
-    void renderCompositePass(ViewportDimension viewport);
+    void renderCompositePass(ViewportDimension viewport, LinearDepthProjection linearDepth);
 
     // GPU Programs & Uniforms
     const GPUProgram* gpupSurface = nullptr;
@@ -130,6 +137,7 @@ class PipelineRenderer {
     GLuint gpupVolumetricPointLight_noiseTexturesSize = 0;
     GLuint gpupVolumetricPointLight_noiseOffset = 0;
     GLuint gpupVolumetricPointLight_phaseAnisotropy = 0;
+    GLuint gpupVolumetricPointLight_numRaymarchSteps = 0;
 
     const GPUProgram* gpupBilatDirBlur = nullptr;
     GLuint gpupBilatDirBlur_blurDirStep = 0;
@@ -162,6 +170,11 @@ class PipelineRenderer {
     const GPUProgram* gpupComposite = nullptr;
     GLuint gpupComposite_hdrLinTex = 0;
     GLuint gpupComposite_hdrVolTex = 0;
+    GLuint gpupComposite_mainDepthTex = 0;
+    GLuint gpupComposite_lowDepthTex = 0;
+    GLuint gpupComposite_lowResTexelSize = 0;
+    GLuint gpupComposite_linearDepthParam = 0;
+    GLuint gpupComposite_useBilateralUpsample = 0;
 
     // Textures
     GLuint giRenderedTexture = 0;
@@ -175,7 +188,7 @@ class PipelineRenderer {
     std::unique_ptr<FrameBufferObject> lpMainFBO;
     std::unique_ptr<FrameBufferObject> lpVolumetricFBO[2];
     std::unique_ptr<FrameBufferObject> lpHalfResDepthFBO[2];
-    std::unique_ptr<FrameBufferObject> lpTempHalfResColorFBO;
+    std::unique_ptr<FrameBufferObject> lpTempHalfResColorFBO[2];
     std::unique_ptr<CubeBufferObject> cubeShadow;
     int currentVolumetricFboId = 0;
 

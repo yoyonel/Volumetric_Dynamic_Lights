@@ -98,13 +98,10 @@ void main()
     #if 0
         float acceptationScale = 1.0;
         float fragmentAceptation = min(1.0, max(0.0, 1.0/(length(prevWorldPos-worldPos)*acceptationScale + 0.0001 ) ));
-    #elif 0
-        float fragmentAceptation =  length(prevWorldPos-worldPos)>1.0 ? 0.0 : 1.0;
     #elif 1
-        float acceptationScale = 0.15;
-        float worldDepthDiff = length(prevWorldPos-worldPos);
-        float fragmentAceptation = exp( -worldDepthDiff*acceptationScale );
-        //fragmentAceptation = worldDepthDiff>1.0 ? 0.0 : fragmentAceptation;
+        float acceptationScale = 2.0;
+        float worldDepthDiff = length(prevWorldPos - worldPos);
+        float fragmentAceptation = (worldDepthDiff > 0.8) ? 0.0 : exp(-worldDepthDiff * acceptationScale);
     #elif 0
         float acceptationScale = 0.15;
         float worldDepthDiff = length(prevWorldPos-worldPos);

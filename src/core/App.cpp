@@ -251,6 +251,10 @@ void App::display() {
                                    gConfig.shadowTimeSliceMode};
     gPipelineRenderer.renderPipeline(renderParams);
 
+    // Ensure full viewport and default backbuffer before overlay / swap
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, gConfig.viewportWidth, gConfig.viewportHeight);
+
     // Dear ImGui UI rendering
     if (gConfig.showUI || gConfig.showHUD) {
         AppUI::render(gConfig, gPointLight, gPipelineRenderer, m_camera, m_currentFPS, m_currentFrameTimeMs,

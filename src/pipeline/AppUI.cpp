@@ -141,7 +141,8 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
 
                 ImGui::Checkbox("Temporal Jitter Noise [N]", &renderer.useTemporalNoise);
                 ImGui::SliderFloat("Mie Anisotropy (g)", &renderer.phaseAnisotropy, -0.90f, 0.90f, "%.2f");
-                ImGui::SliderFloat("TAA Max Contribution", &renderer.maxCurrentFrameContribution, 0.05f, 0.50f, "%.2f");
+                ImGui::SliderFloat("TAA Max Contribution", &renderer.maxCurrentFrameContribution, 0.05f, 1.00f, "%.2f");
+                ImGui::SliderInt("Raymarch Steps", &renderer.numRaymarchSteps, 4, 48);
 
                 const char* shadowResNames[] = {"64x64", "128x128", "256x256 (Default)", "512x512 (Ultra HD)"};
                 const unsigned int shadowResVals[] = {64, 128, 256, 512};
@@ -180,7 +181,46 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
                 camera.renderImGuiControls();
             }
 
-            // 5. Help / Shortcuts
+            // 5. 3D Geometry Profiling & Mesh Tracking
+            if (ImGui::CollapsingHeader("3D Geometry Profiling & Mesh Tracking", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "Frame Draw Calls : %d",
+                                   gSceneGeometryStats.frameDrawCalls);
+                ImGui::SameLine(200);
+                ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "Total Triangles  : %d",
+                                   gSceneGeometryStats.frameTotalTriangles);
+
+                if (ImGui::BeginTable("MeshProfilingTable", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
+                    ImGui::TableSetupColumn("Mesh Name");
+                    ImGui::TableSetupColumn("Instances");
+                    ImGui::TableSetupColumn("Tris/Inst");
+                    ImGui::TableSetupColumn("Total Tris");
+                    ImGui::TableHeadersRow();
+
+                    for (const auto& m : gSceneGeometryStats.meshes) {
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
+                        ImGui::Text("%s", m.name.c_str());
+                        ImGui::TableSetColumnIndex(1);
+                        ImGui::Text("%d", m.instanceCount);
+                        ImGui::TableSetColumnIndex(2);
+                        ImGui::Text("%d", m.trianglesPerInstance);
+                        ImGui::TableSetColumnIndex(3);
+                        ImGui::Text("%d", m.totalTriangles);
+                    }
+                    ImGui::EndTable();
+                }
+
+                ImGui::Separator();
+                ImGui::Text("Live Mesh Tessellation Tuning:");
+                ImGui::SliderInt("Cylinder Slices", &gSceneTessConfig.cylinderSlices, 8, 64);
+                ImGui::SliderInt("Sphere Subdivisions", &gSceneTessConfig.sphereSlices, 8, 64);
+                gSceneTessConfig.sphereStacks = gSceneTessConfig.sphereSlices;
+                ImGui::SliderInt("Torus Subdivisions", &gSceneTessConfig.torusSides, 8, 64);
+                gSceneTessConfig.torusRings = gSceneTessConfig.torusSides;
+                ImGui::SliderInt("Teapot/Knot Grid", &gSceneTessConfig.teapotGrid, 4, 16);
+            }
+
+            // 6. Help / Shortcuts
             if (ImGui::CollapsingHeader("Controls & Shortcuts")) {
                 if (config.keyboardLayout == 0) {
                     ImGui::BulletText("ZQSD                   : Forward / Left / Backward / Right (AZERTY)");
