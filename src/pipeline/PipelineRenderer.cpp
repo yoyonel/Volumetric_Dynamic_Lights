@@ -118,8 +118,8 @@ void PipelineRenderer::releaseFBOs() {
 
 void PipelineRenderer::rebuildCubeShadow(unsigned int res) {
     GLuint colorTexFormat = depthAsRGBA ? GL_RGBA8 : GL_RGBA16F;
-    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i) {
-        cubeShadows[i] = std::make_unique<CubeBufferObject>(res, res, true, colorTexFormat);
+    for (auto& cubeShadow : cubeShadows) {
+        cubeShadow = std::make_unique<CubeBufferObject>(res, res, true, colorTexFormat);
     }
 }
 
@@ -210,7 +210,7 @@ bool PipelineRenderer::init() {
     glslIncludedHeaders.push_back(shaderPath("depthFunc.glsl"));
 
     std::vector<std::string> glslDefines;
-    if (depthAsRGBA) glslDefines.push_back(std::string("D_DEPTH_PACKED_AS_RGBA"));
+    if (depthAsRGBA) glslDefines.emplace_back("D_DEPTH_PACKED_AS_RGBA");
 
     GPUProgramManager& gpupMan = GPUProgramManager::getInstance();
     gpupMan.setIncludedHeaderFiles(glslIncludedHeaders);
@@ -335,8 +335,8 @@ void PipelineRenderer::shutdown() {
     glDeleteTextures(1, &giDensityNoiseTexture);
     glDeleteTextures(1, &giRaymarchNoiseTexture);
     releaseFBOs();
-    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i) {
-        cubeShadows[i].reset();
+    for (auto& cubeShadow : cubeShadows) {
+        cubeShadow.reset();
     }
 }
 

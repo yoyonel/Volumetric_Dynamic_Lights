@@ -16,20 +16,20 @@
 #include <fstream>
 #include <string>
 
-GPUProgramManager* GPUProgramManager::gpuProgramManager = NULL;
+GPUProgramManager* GPUProgramManager::gpuProgramManager = nullptr;
 
 GPUProgramManager::GPUProgramManager() {
     glslHeader = "#version 120\n";
 }
 
-GPUProgramManager::~GPUProgramManager() {}
+GPUProgramManager::~GPUProgramManager() = default;
 
-GPUProgramManager::GPUProgramManager(GPUProgramManager&) {
+GPUProgramManager::GPUProgramManager(GPUProgramManager& /*other*/) {
     // not used
 }
 
 GPUProgramManager& GPUProgramManager::getInstance() {
-    if (gpuProgramManager == NULL) {
+    if (gpuProgramManager == nullptr) {
         // instance creation
         gpuProgramManager = new GPUProgramManager();
     }
@@ -37,7 +37,7 @@ GPUProgramManager& GPUProgramManager::getInstance() {
 }
 
 void GPUProgramManager::destroy() {
-    if (gpuProgramManager != NULL) {
+    if (gpuProgramManager != nullptr) {
         // unload and delete all gpu program
         std::map<std::string, GPUProgram*>::iterator it;
         for (it = gpuProgramManager->gpuPrograms.begin(); it != gpuProgramManager->gpuPrograms.end(); ++it) {
@@ -48,7 +48,7 @@ void GPUProgramManager::destroy() {
         // delete instance
         delete gpuProgramManager;
     }
-    gpuProgramManager = NULL;
+    gpuProgramManager = nullptr;
 }
 
 bool GPUProgramManager::loadGPUProgram(const char* name, const char* vertexProgram, const char* fragmentProgram,
@@ -86,7 +86,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
         fileVP.close();
         return false;
     }
-    if (geometryProgramFilepath != NULL) {
+    if (geometryProgramFilepath != nullptr) {
         std::ifstream fileGP(geometryProgramFilepath, std::ios::binary);
         if ((fileGP.rdstate() & std::ifstream::failbit) != 0) {
             fileFP.close();
@@ -96,7 +96,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 
         // get length of file content
         fileGP.seekg(0, std::ios::end);
-        length = int(fileGP.tellg());
+        length = static_cast<int>(fileGP.tellg());
         fileGP.seekg(0, std::ios::beg);
         // allocate memory:
         buffer = new char[length];
@@ -109,7 +109,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 
     // get length of file content
     fileVP.seekg(0, std::ios::end);
-    length = int(fileVP.tellg());
+    length = static_cast<int>(fileVP.tellg());
     fileVP.seekg(0, std::ios::beg);
     // allocate memory:
     buffer = new char[length];
@@ -120,7 +120,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 
     // get length of file content
     fileFP.seekg(0, std::ios::end);
-    length = int(fileFP.tellg());
+    length = static_cast<int>(fileFP.tellg());
     fileFP.seekg(0, std::ios::beg);
     // allocate memory:
     buffer = new char[length];
@@ -130,9 +130,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
     delete[] buffer;
 
     // Load headers (this should really only be done once...)
-    for (int i = 0; i < glslIncludedHeaders.size(); ++i) {
-        std::string path = glslIncludedHeaders.at(i);
-
+    for (const auto& path : glslIncludedHeaders) {
         std::ifstream fileGLSL(path.c_str(), std::ios::binary);
         if ((fileGLSL.rdstate() & std::ifstream::failbit) != 0) {
             printf("Header glsl not found: %s.\n", path.c_str());
@@ -141,7 +139,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 
         // get length of file content
         fileGLSL.seekg(0, std::ios::end);
-        length = int(fileGLSL.tellg());
+        length = static_cast<int>(fileGLSL.tellg());
         fileGLSL.seekg(0, std::ios::beg);
         // allocate memory:
         buffer = new char[length];
@@ -151,13 +149,10 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
         bufferStr.assign(buffer, length);
         headers += bufferStr;
         delete[] buffer;
-
-        // printf("*****************************\n%s#******************************",buffer);
     }
 
-    // Load headers (this should really only be done once...)
-    for (int i = 0; i < glslDefines.size(); ++i) {
-        std::string def = glslDefines.at(i);
+    // Load defines
+    for (const auto& def : glslDefines) {
         defines += "#define " + def + "\n";
     }
 
@@ -169,7 +164,7 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 
     // load gpu program
     bool compilationSuccess = true;
-    if (geometryProgramFilepath != NULL) {
+    if (geometryProgramFilepath != nullptr) {
         compilationSuccess = this->loadGPUProgram(name, vpSource.c_str(), fpSource.c_str(), gpSource.c_str(),
                                                   GS_inputPrimitiveType, GS_outputPrimitiveType, GS_maxVerticesOut);
     } else {
@@ -187,13 +182,13 @@ bool GPUProgramManager::loadGPUProgramFromDisk(const char* name, const char* ver
 }
 
 const GPUProgram* GPUProgramManager::getGPUProgram(const char* name) const {
-    GPUProgram* ret = NULL;
+    GPUProgram* ret = nullptr;
     // search for the program
     std::map<std::string, GPUProgram*>::const_iterator it = this->gpuPrograms.find(name);
     if (it != this->gpuPrograms.end())
         ret = it->second;
     else
-        ret = NULL;
+        ret = nullptr;
 
     return ret;
 }

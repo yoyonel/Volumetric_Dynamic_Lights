@@ -79,46 +79,56 @@ CubeBufferObject::CubeBufferObject(unsigned int fWidth, unsigned int fHeight, bo
     for (int i = 0; i < 6; i++) {
         for (int y = 0; y < cmfacesize; y++) {
             for (int x = 0; x < cmfacesize; x++) {
-                float ratioS = (float)x / (float)cmfacesize;
-                float ratioT = (float)y / (float)cmfacesize;
+                float ratioS = static_cast<float>(x) / static_cast<float>(cmfacesize);
+                float ratioT = static_cast<float>(y) / static_cast<float>(cmfacesize);
 
                 switch (i) {
                     case CBO_FRUSTUM_POSITIVE_X:
-                        resS = (float)(1 + ratioS * this->virtualfaceNoBorderWidth) / (float)(this->fboWidth);
-                        resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
-                               (float)(this->fboHeight);
+                        resS = (1.0f + ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (3.0f + static_cast<float>(this->virtualfaceNoBorderHeight) +
+                                ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     case CBO_FRUSTUM_POSITIVE_Y:
-                        resS = (float)(3 + this->virtualfaceNoBorderWidth + ratioS * this->virtualfaceNoBorderWidth) /
-                               (float)(this->fboWidth);
-                        resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
-                               (float)(this->fboHeight);
+                        resS = (3.0f + static_cast<float>(this->virtualfaceNoBorderWidth) +
+                                ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (3.0f + static_cast<float>(this->virtualfaceNoBorderHeight) +
+                                ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     case CBO_FRUSTUM_POSITIVE_Z:
-                        resS =
-                            (float)(5 + this->virtualfaceNoBorderWidth * 2 + ratioS * this->virtualfaceNoBorderWidth) /
-                            (float)(this->fboWidth);
-                        resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
-                               (float)(this->fboHeight);
+                        resS = (5.0f + static_cast<float>(this->virtualfaceNoBorderWidth) * 2.0f +
+                                ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (3.0f + static_cast<float>(this->virtualfaceNoBorderHeight) +
+                                ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     case CBO_FRUSTUM_NEGATIVE_X:
-                        resS = (float)(1 + ratioS * this->virtualfaceNoBorderWidth) / (float)(this->fboWidth);
-                        resT = (float)(1 + ratioT * this->virtualfaceNoBorderHeight) / (float)(this->fboHeight);
+                        resS = (1.0f + ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (1.0f + ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     case CBO_FRUSTUM_NEGATIVE_Y:
-                        resS = (float)(3 + this->virtualfaceNoBorderWidth + ratioS * this->virtualfaceNoBorderWidth) /
-                               (float)(this->fboWidth);
-                        resT = (float)(1 + ratioT * this->virtualfaceNoBorderHeight) / (float)(this->fboHeight);
+                        resS = (3.0f + static_cast<float>(this->virtualfaceNoBorderWidth) +
+                                ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (1.0f + ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     case CBO_FRUSTUM_NEGATIVE_Z:
-                        resS =
-                            (float)(5 + this->virtualfaceNoBorderWidth * 2 + ratioS * this->virtualfaceNoBorderWidth) /
-                            (float)(this->fboWidth);
-                        resT = (float)(1 + ratioT * this->virtualfaceNoBorderHeight) / (float)(this->fboHeight);
+                        resS = (5.0f + static_cast<float>(this->virtualfaceNoBorderWidth) * 2.0f +
+                                ratioS * static_cast<float>(this->virtualfaceNoBorderWidth)) /
+                               static_cast<float>(this->fboWidth);
+                        resT = (1.0f + ratioT * static_cast<float>(this->virtualfaceNoBorderHeight)) /
+                               static_cast<float>(this->fboHeight);
                         break;
                     default:
-                        resS = 0.0;
-                        resT = 0.0;
+                        resS = 0.0f;
+                        resT = 0.0f;
                         break;
                 }
 
@@ -238,7 +248,8 @@ void CubeBufferObject::saveAndSetProjectionMatrix() const {
 
     // we compensate the view angle due to the one pixel border
     float virtualDepthCubeMapViewAngle =
-        2.0 * atanf((float)this->virtualfaceWidth / (float)this->virtualfaceNoBorderWidth) * RAD2DEG;
+        2.0 * atanf(static_cast<float>(this->virtualfaceWidth) / static_cast<float>(this->virtualfaceNoBorderWidth)) *
+        RAD2DEG;
     gluPerspective(virtualDepthCubeMapViewAngle, 1.0, this->nearClipPlane, this->farClipPlane);
 
     glMatrixMode(GL_MODELVIEW);
@@ -306,7 +317,8 @@ void CubeBufferObject::clearFaceBuffer(CBO_Frustum face, bool colorBuffer, bool 
     const unsigned int* bb = &this->virtualCubeMapFaceBounds[face][0];
     glPushAttrib(GL_SCISSOR_BIT);
     glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)bb[0], (GLint)bb[2], (GLsizei)(bb[1] - bb[0]), (GLsizei)(bb[3] - bb[2]));
+    glScissor(static_cast<GLint>(bb[0]), static_cast<GLint>(bb[2]), static_cast<GLsizei>(bb[1] - bb[0]),
+              static_cast<GLsizei>(bb[3] - bb[2]));
     glClear(clearFlag);
     glPopAttrib();
 }

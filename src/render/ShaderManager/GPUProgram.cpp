@@ -15,7 +15,7 @@
 #include <iostream>
 
 GPUProgram::GPUProgram()
-    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
+    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(nullptr) {
     this->id = glCreateProgram();
 }
 
@@ -24,7 +24,7 @@ GPUProgram::~GPUProgram() {
 }
 
 GPUProgram::GPUProgram(GPUProgram&)
-    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
+    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(nullptr) {
     // not used
 }
 
@@ -48,7 +48,7 @@ bool GPUProgram::load(const char* vertexProgram, const char* fragmentProgram, co
     else
         return false;
 
-    if (geometryProgram != NULL) {
+    if (geometryProgram != nullptr) {
         return false;
     }
 
@@ -77,7 +77,7 @@ bool GPUProgram::load(const char* vertexProgram, const char* fragmentProgram, co
 void GPUProgram::unload() {
     vertexShader.unload();
     fragmentShader.unload();
-    if (geometryShader != NULL) {
+    if (geometryShader != nullptr) {
         geometryShader->unload();
         glDetachShader(this->id, geometryShader->getID());
     }

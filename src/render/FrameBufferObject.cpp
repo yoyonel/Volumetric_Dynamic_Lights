@@ -15,7 +15,7 @@
 
 #include "render/TextureManager/ImageBMP.h"
 
-bool CheckFramebufferStatus(const GLuint fbo) {
+static bool CheckFramebufferStatus(const GLuint fbo) {
     GLenum status;
     bool ret = false;
 
@@ -62,8 +62,8 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
     this->width = width;
     this->height = height;
     this->nbColorAttachement = nbColorBuffer;
-    if (this->nbColorAttachement > this->getMaxColorAttachments())
-        this->nbColorAttachement = this->getMaxColorAttachments();
+    if (this->nbColorAttachement > FrameBufferObject::getMaxColorAttachments())
+        this->nbColorAttachement = FrameBufferObject::getMaxColorAttachments();
 
     /////////////////INITIALIZATION/////////////////
 
@@ -79,7 +79,7 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, colorBufferMagFiltering[i]);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, colorBufferSWRAP[i]);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, colorBufferTWRAP[i]);
-            glTexImage2D(GL_TEXTURE_2D, 0, colorBufferInternalFormat[i], width, height, 0, GL_RGB, GL_FLOAT, NULL);
+            glTexImage2D(GL_TEXTURE_2D, 0, colorBufferInternalFormat[i], width, height, 0, GL_RGB, GL_FLOAT, nullptr);
 
             if (this->colorMinificationFiltering[i] == GL_NEAREST_MIPMAP_NEAREST ||
                 this->colorMinificationFiltering[i] == GL_LINEAR_MIPMAP_NEAREST ||
@@ -106,7 +106,7 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
                 if (depthTextureCompareToR)
                     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
                 glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT,
-                             GL_UNSIGNED_INT, NULL);
+                             GL_UNSIGNED_INT, nullptr);
 
                 if (this->depthMinificationFiltering == GL_NEAREST_MIPMAP_NEAREST ||
                     this->depthMinificationFiltering == GL_LINEAR_MIPMAP_NEAREST ||
@@ -169,11 +169,11 @@ FrameBufferObject::~FrameBufferObject() {
         if (this->colorTextures) {
             glDeleteTextures(this->nbColorAttachement, this->colorTextures);
             delete[] this->colorTextures;
-            this->colorTextures = NULL;
+            this->colorTextures = nullptr;
         }
         if (this->colorMinificationFiltering) {
             delete[] this->colorMinificationFiltering;
-            this->colorMinificationFiltering = NULL;
+            this->colorMinificationFiltering = nullptr;
         }
     }
     if (this->depthType == FBO_DepthBufferType_TEXTURE && this->depthID) {
@@ -187,19 +187,19 @@ FrameBufferObject::~FrameBufferObject() {
 
 //////////////////////////////////////////////////////////////////////////////////
 
-const GLint FrameBufferObject::getMaxColorAttachments() {
+GLint FrameBufferObject::getMaxColorAttachments() {
     GLint maxAttach = 0;
     glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &maxAttach);
     return maxAttach;
 }
-const GLint FrameBufferObject::getMaxBufferSize() {
+GLint FrameBufferObject::getMaxBufferSize() {
     GLint maxSize = 0;
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxSize);
     return maxSize;
 }
 
 GLuint FrameBufferObject::getColorTexture(unsigned int index) const {
-    if (this->colorTextures && (int)index < this->nbColorAttachement) {
+    if (this->colorTextures && static_cast<int>(index) < this->nbColorAttachement) {
         return this->colorTextures[index];
     }
     return 0;
@@ -210,7 +210,7 @@ void FrameBufferObject::enableRenderToColorAndDepth(const unsigned int colorBuff
 
     if (this->nbColorAttachement > 0) {
         unsigned int colorBuffer = GL_COLOR_ATTACHMENT0 + colorBufferNum;
-        if ((int)colorBufferNum > this->nbColorAttachement) colorBuffer = GL_COLOR_ATTACHMENT0;
+        if (static_cast<int>(colorBufferNum) > this->nbColorAttachement) colorBuffer = GL_COLOR_ATTACHMENT0;
         glDrawBuffer(colorBuffer);
     } else {
         glDrawBuffer(GL_NONE);  // for example, in the case of rendering in a depth buffer
@@ -243,7 +243,7 @@ void FrameBufferObject::restoreViewPort() const {
 }
 
 void FrameBufferObject::bindColorTexture(const unsigned int colorBufferNum) const {
-    if (this->nbColorAttachement > 0 && (int)colorBufferNum < this->nbColorAttachement) {
+    if (this->nbColorAttachement > 0 && static_cast<int>(colorBufferNum) < this->nbColorAttachement) {
         glBindTexture(GL_TEXTURE_2D, this->colorTextures[colorBufferNum]);
     } else
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -257,7 +257,7 @@ void FrameBufferObject::bindDepthTexture() const {
 }
 
 void FrameBufferObject::generateColorBufferMipMap(const unsigned int colorBufferNum) const {
-    if (this->nbColorAttachement > 0 && (int)colorBufferNum < this->nbColorAttachement) {
+    if (this->nbColorAttachement > 0 && static_cast<int>(colorBufferNum) < this->nbColorAttachement) {
         if (this->colorMinificationFiltering[colorBufferNum] == GL_NEAREST ||
             this->colorMinificationFiltering[colorBufferNum] == GL_LINEAR)
             return;  // don't allow to generate mipmap chain for texture that don't support it at the creation
@@ -294,7 +294,7 @@ unsigned int FrameBufferObject::getHeight() const {
 }
 
 void FrameBufferObject::saveToDisk(const unsigned int colorBufferNum, const char* filepath) const {
-    if (this->nbColorAttachement > 0 && (int)colorBufferNum < this->nbColorAttachement) {
+    if (this->nbColorAttachement > 0 && static_cast<int>(colorBufferNum) < this->nbColorAttachement) {
         ImageBMP::TextureToDisk(filepath, GL_TEXTURE_2D, this->colorTextures[colorBufferNum]);
     }
 }

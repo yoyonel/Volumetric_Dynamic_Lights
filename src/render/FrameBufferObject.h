@@ -142,11 +142,11 @@ class FrameBufferObject {
     /**
      *	@return the maximum number of color texture attachement
      */
-    static const GLint getMaxColorAttachments();
+    static GLint getMaxColorAttachments();
     /**
      *	@return the maximum width and height allowed
      */
-    static const GLint getMaxBufferSize();
+    static GLint getMaxBufferSize();
 
     /**
      *	Enable this FBO to render in ONE texture using the depth buffer if it exist.

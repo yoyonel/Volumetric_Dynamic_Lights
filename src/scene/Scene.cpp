@@ -77,7 +77,7 @@ void SceneGeometryManager::render(GLuint objectMatUniform) {
     Matrix4 matR;
     matR.setXRotation(90.0f * (3.14159265358979323846f / 180.0f));
     for (int i = 0; i < 16; ++i) {
-        matT.setTranslation(Vector3(-1.0f + float(i) * 0.4f, 5.0f, 5.0f));
+        matT.setTranslation(Vector3(-1.0f + static_cast<float>(i) * 0.4f, 5.0f, 5.0f));
         Matrix4 mat = matT * matR;
         glUniformMatrix4fv(objectMatUniform, 1, false, mat.toFloatPtr());
         m_cylinderMesh.draw();

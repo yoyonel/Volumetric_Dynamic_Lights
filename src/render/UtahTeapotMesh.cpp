@@ -100,7 +100,12 @@ void generateUtahTeapotMesh(MeshBuffer& mesh, float scale, int subDivs) {
     size_t o = 0;
     for (int p = 0; p < nInputPatches; ++p) {
         int flag = (p < 6) ? 4 : 2;
-        int normalFix = (p == 3) ? 1 : ((p == 5) ? 2 : 0);
+        int normalFix = 0;
+        if (p == 3) {
+            normalFix = 1;
+        } else if (p == 5) {
+            normalFix = 2;
+        }
 
         float cp[4][4][3];
         for (int i = 0; i < 16; ++i) {
@@ -187,7 +192,7 @@ void generateUtahTeapotMesh(MeshBuffer& mesh, float scale, int subDivs) {
 
     std::vector<VertexPN> vertexBuffer(static_cast<size_t>(totalVerts));
     for (int i = 0; i < totalVerts; ++i) {
-        size_t idx = static_cast<size_t>(i * 3);
+        size_t idx = static_cast<size_t>(i) * 3;
         vertexBuffer[i].px = verts[idx + 0];
         vertexBuffer[i].py = verts[idx + 1];
         vertexBuffer[i].pz = verts[idx + 2];
@@ -197,14 +202,15 @@ void generateUtahTeapotMesh(MeshBuffer& mesh, float scale, int subDivs) {
     }
 
     std::vector<unsigned int> indices;
-    indices.reserve(static_cast<size_t>(nPatches * (nSubDivs - 1) * (nSubDivs - 1) * 6));
+    indices.reserve(static_cast<size_t>(nPatches) * static_cast<size_t>(nSubDivs - 1) *
+                    static_cast<size_t>(nSubDivs - 1) * 6);
     for (int p = 0; p < nPatches; ++p) {
         int idx = p * nSubDivs * nSubDivs;
         for (int r = 0; r < nSubDivs - 1; ++r) {
             int loc = r * nSubDivs;
             for (int c = 0; c < nSubDivs - 1; ++c) {
                 unsigned int row1 = static_cast<unsigned int>(idx + loc + c);
-                unsigned int row2 = static_cast<unsigned int>(row1 + nSubDivs);
+                unsigned int row2 = (row1 + nSubDivs);
 
                 indices.push_back(row1 + 0);
                 indices.push_back(row2 + 0);

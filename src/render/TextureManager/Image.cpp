@@ -2,13 +2,13 @@
 #include "render/TextureManager/Image.h"
 
 // for the sqrt function
-#include <math.h>
+#include <cmath>
 
 Image::Image() {
-    datas = NULL;
+    datas = nullptr;
 }
 
-Image::~Image() {}
+Image::~Image() = default;
 
 void Image::toHeightMap() {
     int chanel = getBPP() / 8;
@@ -81,10 +81,10 @@ void Image::toNormalMap(int factor, bool storeHeightAsAlpha) {
 
             V1[0] = 0;
             V1[1] = 1;
-            V1[2] = (((int)*pixel[1] - (int)*pixel[0]) / 255.f) * factor;  // [0..255]
+            V1[2] = ((static_cast<int>(*pixel[1]) - static_cast<int>(*pixel[0])) / 255.f) * factor;  // [0..255]
             V2[0] = 1;
             V2[1] = 0;
-            V2[2] = (((int)*pixel[2] - (int)*pixel[0]) / 255.f) * factor;  // [0..255]
+            V2[2] = ((static_cast<int>(*pixel[2]) - static_cast<int>(*pixel[0])) / 255.f) * factor;  // [0..255]
 
             // normal vector
             normal[0] = V2[1] * V1[2] - V2[2] * V1[1];

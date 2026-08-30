@@ -8,7 +8,7 @@
 /**
  *	Default texture
  */
-float defaultTexture[] = {
+static float defaultTexture[] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.8f, 0.7f,
     0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.8f, 1.0f, 1.0f, 0.7f, 0.3f, 0.3f, 0.3f, 0.3f,
     0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.7f, 1.0f, 1.0f, 0.7f, 0.3f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f,
@@ -24,9 +24,9 @@ float defaultTexture[] = {
     0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
     1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 
-TextureManager* TextureManager::textureManager = NULL;
+TextureManager* TextureManager::textureManager = nullptr;
 
-TextureManager::TextureManager() : defTex2D(NULL) {
+TextureManager::TextureManager() : defTex2D(nullptr) {
     this->texMap.clear();
 
     // we get 3D texture function
@@ -37,10 +37,10 @@ TextureManager::~TextureManager() {
     this->texMap.clear();
 }
 
-TextureManager::TextureManager(TextureManager&) : defTex2D(NULL) {}
+TextureManager::TextureManager(TextureManager& /*other*/) : defTex2D(nullptr) {}
 
 TextureManager& TextureManager::getInstance() {
-    if (textureManager == NULL) {
+    if (textureManager == nullptr) {
         // unique instance creation
         textureManager = new TextureManager();
         // we add default texture
@@ -68,7 +68,7 @@ TextureManager& TextureManager::getInstance() {
 }
 
 void TextureManager::destroy() {
-    if (textureManager != NULL) {
+    if (textureManager != nullptr) {
         // we delete all texture
         textureManager->removeAllTexture();
         // we delete default texture
@@ -77,7 +77,7 @@ void TextureManager::destroy() {
         // we deelte unique instance
         delete textureManager;
     }
-    textureManager = NULL;
+    textureManager = nullptr;
 }
 
 void TextureManager::reloadAllTextures() {
@@ -99,7 +99,7 @@ void TextureManager::unloadAllTextures(bool force) {
 Texture& TextureManager::getTexture(const std::string& name) const {
     std::map<std::string, Texture*>::const_iterator it = this->texMap.find(name);
 
-    if (it != this->texMap.end()) return *(it->second);  // we have find the texture
+    if (it != this->texMap.end()) return *it->second;  // we have find the texture
     // the texture have not been found
     return *defTex2D;
 }

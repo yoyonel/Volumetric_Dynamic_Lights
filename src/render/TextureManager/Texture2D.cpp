@@ -1,11 +1,12 @@
-
 #include "render/TextureManager/Texture2D.h"
+
+#include <vector>
 
 #ifdef __linux__
 #include <cstring>
 #endif
 
-Texture2D::Texture2D() : Texture(), useAlphaTexture(false) {
+Texture2D::Texture2D() : useAlphaTexture(false) {
     this->target = GL_TEXTURE_2D;
 
     // for alpha channel generation
@@ -15,16 +16,7 @@ Texture2D::Texture2D() : Texture(), useAlphaTexture(false) {
     this->noAlphaValue = 255;
 }
 
-Texture2D::Texture2D(Texture2D& other)
-    : Texture(other),
-      generateAlpha(other.generateAlpha),
-      alphaColor_r(other.alphaColor_r),
-      alphaColor_g(other.alphaColor_g),
-      alphaColor_b(other.alphaColor_b),
-      alphaValue(other.alphaValue),
-      noAlphaValue(other.noAlphaValue),
-      useAlphaTexture(other.useAlphaTexture),
-      alphaTexturePath(other.alphaTexturePath) {}
+Texture2D::Texture2D(Texture2D& other) = default;
 
 Texture2D::~Texture2D() {
     // we delete texture from the video memory
@@ -38,11 +30,17 @@ bool Texture2D::genTexture(const char* name, const char* path) {
     if (this->loaded) return false;
 
     // no empty namme
-    if (strlen(name) == 0) return false;
+    if (name == nullptr || path == nullptr) return false;
+
+    this->name = name;
+    this->path = path;
+
+    // no empty name
+    if (name == nullptr || path == nullptr || strlen(name) == 0) return false;
 
     // file(s) exist
-    FILE* f = fopen(path, "r");
-    if (f == NULL) {
+    FILE* f = fopen(path, "rb");
+    if (f == nullptr) {
         return false;
     }
     fclose(f);
@@ -54,12 +52,12 @@ bool Texture2D::genTexture(const char* name, const char* path) {
 }
 
 void Texture2D::loadInVideoMem() {
-    GLubyte* scaledImage = NULL;
-    GLubyte* scaledImageAlpha = NULL;
+    GLubyte* scaledImage = nullptr;
+    GLubyte* scaledImageAlpha = nullptr;
     // GLubyte* alphaImage = NULL;
-    GLubyte* finalImage = NULL;
-    Image* img = NULL;
-    Image* imgAlpha = NULL;
+    GLubyte* finalImage = nullptr;
+    Image* img = nullptr;
+    Image* imgAlpha = nullptr;
 
     //
     if (!this->loaded || this->loadedInVideoMem) return;
@@ -129,31 +127,32 @@ void Texture2D::loadInVideoMem() {
         //
         // compute alpha channel if needed
         //
+        std::vector<GLubyte> alphaBuffer;
         if (useAlphaTexture) {
-            ////////////////////////////////////////////////////////   TODO
-            finalImage = new GLubyte[finalWidth * finalHeight * 4];
+            alphaBuffer.resize(static_cast<size_t>(finalWidth) * static_cast<size_t>(finalHeight) * 4);
             for (int i = 0; i < finalWidth * finalHeight; i++) {
-                finalImage[i * 4 + 3] = scaledImageAlpha[i * 3];
-                // les couleurs
-                finalImage[i * 4] = scaledImage[i * 3];
-                finalImage[i * 4 + 1] = scaledImage[i * 3 + 1];
-                finalImage[i * 4 + 2] = scaledImage[i * 3 + 2];
+                alphaBuffer[i * 4 + 3] = scaledImageAlpha[i * 3];
+                alphaBuffer[i * 4] = scaledImage[i * 3];
+                alphaBuffer[i * 4 + 1] = scaledImage[i * 3 + 1];
+                alphaBuffer[i * 4 + 2] = scaledImage[i * 3 + 2];
             }
-        } else {
-            if (generateAlpha) {
-                finalImage = new GLubyte[finalWidth * finalHeight * 4];
-                for (int i = 0; i < finalWidth * finalHeight; i++) {
-                    if (scaledImage[i * 3] == this->alphaColor_r && scaledImage[i * 3 + 1] == this->alphaColor_g &&
-                        scaledImage[i * 3 + 2] == this->alphaColor_b)
-                        finalImage[i * 4 + 3] = this->alphaValue;
-                    else
-                        finalImage[i * 4 + 3] = this->noAlphaValue;
-                    finalImage[i * 4] = scaledImage[i * 3];
-                    finalImage[i * 4 + 1] = scaledImage[i * 3 + 1];
-                    finalImage[i * 4 + 2] = scaledImage[i * 3 + 2];
+            finalImage = alphaBuffer.data();
+        } else if (generateAlpha) {
+            alphaBuffer.resize(static_cast<size_t>(finalWidth) * static_cast<size_t>(finalHeight) * 4);
+            for (int i = 0; i < finalWidth * finalHeight; i++) {
+                if (scaledImage[i * 3] == this->alphaColor_r && scaledImage[i * 3 + 1] == this->alphaColor_g &&
+                    scaledImage[i * 3 + 2] == this->alphaColor_b) {
+                    alphaBuffer[i * 4 + 3] = this->alphaValue;
+                } else {
+                    alphaBuffer[i * 4 + 3] = this->noAlphaValue;
                 }
-            } else
-                finalImage = scaledImage;
+                alphaBuffer[i * 4] = scaledImage[i * 3];
+                alphaBuffer[i * 4 + 1] = scaledImage[i * 3 + 1];
+                alphaBuffer[i * 4 + 2] = scaledImage[i * 3 + 2];
+            }
+            finalImage = alphaBuffer.data();
+        } else {
+            finalImage = scaledImage;
         }
 
         this->enableTexture();
@@ -206,7 +205,6 @@ void Texture2D::loadInVideoMem() {
             delete[] scaledImage;
             if (this->useAlphaTexture) delete[] scaledImageAlpha;
         }
-        if (generateAlpha || useAlphaTexture) delete[] finalImage;
     }
 
     delete img;

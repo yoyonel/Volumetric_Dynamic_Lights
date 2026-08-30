@@ -12,12 +12,24 @@
 
 #include "render/ShaderManager/GPUShader.h"
 
+#include <cstring>
 #include <iostream>
-#include <string.h>
 
 #define FRAGMENT_PROGRAM_STRING "fragment_program"
 #define VERTEX_PROGRAM_STRING "vertex_program"
 #define GEOMETRY_PROGRAM_STRING "geometry_program"
+
+static const char* getShaderTypeName(ShaderType type) {
+    switch (type) {
+        case GPU_GEOMETRY_SHADER:
+            return GEOMETRY_PROGRAM_STRING;
+        case GPU_VERTEX_SHADER:
+            return VERTEX_PROGRAM_STRING;
+        case GPU_FRAGMENT_SHADER:
+        default:
+            return FRAGMENT_PROGRAM_STRING;
+    }
+}
 
 GPUShader::GPUShader(ShaderType shaderType) {
     this->shaderType = shaderType;
@@ -34,7 +46,7 @@ GPUShader::GPUShader(GPUShader& other) : id(0), shaderType(other.shaderType) {
 
 void GPUShader::compile(const char* program) {
     // compile the shader
-    GLint sourceLen = GLint(strlen(program));
+    GLint sourceLen = static_cast<GLint>(strlen(program));
     glShaderSource(this->id, 1, &program, &sourceLen);
     glCompileShader(this->id);
 
@@ -44,11 +56,8 @@ void GPUShader::compile(const char* program) {
         char* pInfoLog = new char[maxLength];
         int length = 0;
         glGetShaderInfoLog(this->id, maxLength, &length, pInfoLog);
-        std::cout << "Error, Shader compilation failed for "
-                  << (this->shaderType == GPU_GEOMETRY_SHADER
-                          ? GEOMETRY_PROGRAM_STRING
-                          : (this->shaderType == GPU_VERTEX_SHADER ? VERTEX_PROGRAM_STRING : FRAGMENT_PROGRAM_STRING))
-                  << " :'" << this->id << "' :" << std::endl
+        std::cout << "Error, Shader compilation failed for " << getShaderTypeName(this->shaderType) << " :'" << this->id
+                  << "' :" << std::endl
                   << std::endl
                   << pInfoLog << std::endl;
         delete[] pInfoLog;
@@ -60,12 +69,8 @@ void GPUShader::compile(const char* program) {
             int length = 0;
             glGetShaderInfoLog(this->id, maxLength, &length, pInfoLog);
             if (length > 0) {
-                std::cout << "Warning for "
-                          << (this->shaderType == GPU_GEOMETRY_SHADER
-                                  ? GEOMETRY_PROGRAM_STRING
-                                  : (this->shaderType == GPU_VERTEX_SHADER ? VERTEX_PROGRAM_STRING
-                                                                           : FRAGMENT_PROGRAM_STRING))
-                          << " :'" << this->id << "' :" << pInfoLog << std::endl
+                std::cout << "Warning for " << getShaderTypeName(this->shaderType) << " :'" << this->id
+                          << "' :" << pInfoLog << std::endl
                           << std::endl
                           << program << std::endl
                           << std::endl;

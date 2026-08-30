@@ -12,7 +12,7 @@
 
 #include "core/GpuTimerQuery.h"
 
-#if defined(WIN32)
+#ifdef WIN32
 #include <Windows.h>
 #elif defined(LINUX) || defined(__linux__)
 #include <unistd.h>
@@ -29,7 +29,7 @@ GpuTimerQuery::~GpuTimerQuery() {
     }
 }
 
-GpuTimerQuery::GpuTimerQuery(GpuTimerQuery&) : timeQueryObject(0), timeElapsed(0) {}
+GpuTimerQuery::GpuTimerQuery(GpuTimerQuery& /*other*/) : timeQueryObject(0), timeElapsed(0) {}
 
 void GpuTimerQuery::beginQuery() {
     glBeginQuery(GL_TIME_ELAPSED, this->timeQueryObject);

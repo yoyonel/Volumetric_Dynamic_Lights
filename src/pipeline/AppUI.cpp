@@ -72,11 +72,11 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
         if (ImGui::Begin("Volumetric Dynamic Lights - Suckless Controls", &config.showUI, ImGuiWindowFlags_MenuBar)) {
             if (ImGui::BeginMenuBar()) {
                 if (ImGui::BeginMenu("Window")) {
-                    if (ImGui::MenuItem("Toggle Fullscreen (F11)", NULL, config.isFullscreen) &&
+                    if (ImGui::MenuItem("Toggle Fullscreen (F11)", nullptr, config.isFullscreen) &&
                         toggleFullscreenCallback) {
                         toggleFullscreenCallback();
                     }
-                    if (ImGui::MenuItem("Show HUD Overlay", NULL, config.showHUD)) {
+                    if (ImGui::MenuItem("Show HUD Overlay", nullptr, config.showHUD)) {
                         config.showHUD = !config.showHUD;
                     }
                     ImGui::EndMenu();
@@ -95,7 +95,7 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
                 ImGui::Text("GPU: Intel Iris Xe (Compatibility Profile)");
                 ImGui::Text("Resolution: %dx%d", config.viewportWidth, config.viewportHeight);
                 ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.2f, 1.0f), "FPS: %.1f (%.2f ms)", fps, frameTimeMs);
-                ImGui::PlotLines("Frame Time (ms)", frameTimeHistory, 120, frameTimeOffset, NULL, 0.0f, 20.0f,
+                ImGui::PlotLines("Frame Time (ms)", frameTimeHistory, 120, frameTimeOffset, nullptr, 0.0f, 20.0f,
                                  ImVec2(0, 50));
 
                 if (ImGui::Button(config.isFullscreen ? "Exit Fullscreen (F11)" : "Enter Fullscreen (F11)") &&
@@ -228,8 +228,9 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("4 Lights (Max)")) {
-                    for (int i = 0; i < MAX_SCENE_LIGHTS; ++i)
-                        gPointLights[i].enabled = true;
+                    for (auto& ptLight : gPointLights) {
+                        ptLight.enabled = true;
+                    }
                 }
 
                 static int selectedLightIdx = 0;

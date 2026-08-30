@@ -155,8 +155,8 @@ void Camera3D::onMouseMove(int x, int y) {
     }
 
     if (isGrabbed || isDragging) {
-        float dx = float(x - lastMouseX);
-        float dy = float(y - lastMouseY);
+        float dx = static_cast<float>(x - lastMouseX);
+        float dy = static_cast<float>(y - lastMouseY);
         lastMouseX = x;
         lastMouseY = y;
 
@@ -166,7 +166,7 @@ void Camera3D::onMouseMove(int x, int y) {
 
 void Camera3D::onMouseWheel(int dir) {
     // Suckless-ogl impulse on scroll (DEFAULT_SCROLL_SENSITIVITY = 50.0f)
-    Vector3 impulse = front * (float(dir) * 50.0f);
+    Vector3 impulse = front * (static_cast<float>(dir) * 50.0f);
     velocity += impulse;
 }
 

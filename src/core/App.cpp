@@ -62,10 +62,10 @@ App::App() = default;
 App::~App() = default;
 
 void App::disableVSync() {
-#if defined(__linux__)
-    typedef int (*PFNGLXSWAPINTERVALSGIPROC)(int);
-    typedef int (*PFNGLXSWAPINTERVALMESAPROC)(int);
-    typedef void (*PFNGLXSWAPINTERVALEXTPROC)(Display*, GLXDrawable, int);
+#ifdef __linux__
+    using PFNGLXSWAPINTERVALSGIPROC = int (*)(int);
+    using PFNGLXSWAPINTERVALMESAPROC = int (*)(int);
+    using PFNGLXSWAPINTERVALEXTPROC = void (*)(Display*, GLXDrawable, int);
 
     PFNGLXSWAPINTERVALEXTPROC glXSwapIntervalEXT_func = reinterpret_cast<PFNGLXSWAPINTERVALEXTPROC>(
         glXGetProcAddressARB(reinterpret_cast<const GLubyte*>("glXSwapIntervalEXT")));
@@ -150,6 +150,8 @@ void App::handleCameraMovementKey(unsigned char key, bool pressed) {
             case ' ':
                 m_camera.setUp(pressed);
                 break;
+            default:
+                break;
         }
     } else {
         switch (key) {
@@ -180,6 +182,8 @@ void App::handleCameraMovementKey(unsigned char key, bool pressed) {
             case ' ':
                 m_camera.setUp(pressed);
                 break;
+            default:
+                break;
         }
     }
 }
@@ -197,7 +201,7 @@ void App::reshape(int w, int h) {
     gConfig.resizePending = true;
 
     ImGui_ImplGLUT_ReshapeFunc(w, h);
-    glViewport(0, 0, (GLsizei)w, (GLsizei)h);
+    glViewport(0, 0, static_cast<GLsizei>(w), static_cast<GLsizei>(h));
     disableVSync();
 }
 
@@ -205,8 +209,8 @@ void App::display() {
     if (gConfig.resizePending) {
         gConfig.viewportWidth = gConfig.pendingWidth;
         gConfig.viewportHeight = gConfig.pendingHeight;
-        gConfig.fViewportWidth = float(gConfig.pendingWidth);
-        gConfig.fViewportHeight = float(gConfig.pendingHeight);
+        gConfig.fViewportWidth = static_cast<float>(gConfig.pendingWidth);
+        gConfig.fViewportHeight = static_cast<float>(gConfig.pendingHeight);
 
         gPipelineRenderer.createFBOs(gConfig.viewportWidth, gConfig.viewportHeight, gConfig.resolutionDivider);
         gPointLight.isDirty = true;
@@ -228,8 +232,8 @@ void App::display() {
     m_accumTime += dt;
     m_frameCount++;
     if (m_accumTime >= 0.25) {
-        m_currentFPS = float(m_frameCount / m_accumTime);
-        m_currentFrameTimeMs = float((m_accumTime / m_frameCount) * 1000.0);
+        m_currentFPS = static_cast<float>(m_frameCount / m_accumTime);
+        m_currentFrameTimeMs = static_cast<float>((m_accumTime / m_frameCount) * 1000.0);
         m_frameTimeHistory[m_frameTimeOffset] = m_currentFrameTimeMs;
         m_frameTimeOffset = (m_frameTimeOffset + 1) % 120;
         m_accumTime = 0.0;
@@ -237,7 +241,7 @@ void App::display() {
     }
 
     if (gConfig.benchFrames > 0) {
-        gConfig.benchFrameTimes.push_back(double(dt * 1000.0f));
+        gConfig.benchFrameTimes.push_back(static_cast<double>(dt * 1000.0f));
     }
 
     // Pipeline rendering
@@ -264,7 +268,7 @@ void App::display() {
 
     // Single-frame Dump for Golden Verification
     if (!gConfig.dumpFramePath.empty() && gConfig.benchFrames > 0 &&
-        gConfig.benchFrameTimes.size() == size_t(gConfig.benchFrames)) {
+        gConfig.benchFrameTimes.size() == static_cast<size_t>(gConfig.benchFrames)) {
         PipelineRenderer::captureScreenshotPNG(gConfig.dumpFramePath.c_str(), gConfig.viewportWidth,
                                                gConfig.viewportHeight);
         printf("Saved golden test frame to %s (%dx%d)\n", gConfig.dumpFramePath.c_str(), gConfig.viewportWidth,
@@ -275,9 +279,9 @@ void App::display() {
     glutSwapBuffers();
 
     // Benchmark completion
-    if (gConfig.benchFrames > 0 && gConfig.benchFrameTimes.size() >= size_t(gConfig.benchFrames)) {
+    if (gConfig.benchFrames > 0 && gConfig.benchFrameTimes.size() >= static_cast<size_t>(gConfig.benchFrames)) {
         double sum = std::accumulate(gConfig.benchFrameTimes.begin(), gConfig.benchFrameTimes.end(), 0.0);
-        double avgMs = sum / double(gConfig.benchFrameTimes.size());
+        double avgMs = sum / static_cast<double>(gConfig.benchFrameTimes.size());
         double fps = 1000.0 / avgMs;
         printf("\n=== Benchmark Results (%zu frames) ===\n", gConfig.benchFrameTimes.size());
         printf("Average Frame Time: %.2f ms\n", avgMs);
@@ -297,8 +301,8 @@ void App::mouseMotion(int x, int y) {
         int centerX = gConfig.viewportWidth / 2;
         int centerY = gConfig.viewportHeight / 2;
         if (x == centerX && y == centerY) return;
-        float dx = float(x - centerX);
-        float dy = float(y - centerY);
+        float dx = static_cast<float>(x - centerX);
+        float dy = static_cast<float>(y - centerY);
         m_camera.processMouseDelta(dx, dy);
         glutWarpPointer(centerX, centerY);
     } else if (!io.WantCaptureMouse) {
@@ -312,8 +316,8 @@ void App::mousePassiveMotion(int x, int y) {
         int centerX = gConfig.viewportWidth / 2;
         int centerY = gConfig.viewportHeight / 2;
         if (x == centerX && y == centerY) return;
-        float dx = float(x - centerX);
-        float dy = float(y - centerY);
+        float dx = static_cast<float>(x - centerX);
+        float dy = static_cast<float>(y - centerY);
         m_camera.processMouseDelta(dx, dy);
         glutWarpPointer(centerX, centerY);
     }
@@ -343,6 +347,8 @@ void App::keyboardSpecial(int key, int x, int y) {
             break;
         case GLUT_KEY_F1:
             gConfig.showUI = !gConfig.showUI;
+            break;
+        default:
             break;
     }
 }
@@ -411,6 +417,8 @@ void App::keyboardDown(unsigned char key, int x, int y) {
         case 'h':
         case 'H':
             gConfig.showUI = !gConfig.showUI;
+            break;
+        default:
             break;
     }
 }

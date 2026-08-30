@@ -120,14 +120,14 @@ void buildSphereMesh(MeshBuffer& mesh, float radius, int slices, int stacks) {
     const float pi = 3.14159265358979323846f;
 
     for (int i = 0; i <= stacks; ++i) {
-        float phi = -pi * 0.5f + float(i) * pi / float(stacks);
+        float phi = -pi * 0.5f + static_cast<float>(i) * pi / static_cast<float>(stacks);
         float y = radius * sinf(phi);
         float r = radius * cosf(phi);
         float ny = sinf(phi);
         float nr = cosf(phi);
 
         for (int j = 0; j <= slices; ++j) {
-            float theta = float(j) * 2.0f * pi / float(slices);
+            float theta = static_cast<float>(j) * 2.0f * pi / static_cast<float>(slices);
             float x = r * cosf(theta);
             float z = r * sinf(theta);
             float nx = nr * cosf(theta);
@@ -168,7 +168,7 @@ void buildCylinderMesh(MeshBuffer& mesh, float radius, float height, int slices)
 
     // Tube side vertices
     for (int i = 0; i <= slices; ++i) {
-        float theta = float(i) * 2.0f * pi / float(slices);
+        float theta = static_cast<float>(i) * 2.0f * pi / static_cast<float>(slices);
         float c = cosf(theta), s = sinf(theta);
         float x = radius * c, z = radius * s;
 
@@ -196,7 +196,7 @@ void buildCylinderMesh(MeshBuffer& mesh, float radius, float height, int slices)
     vertices.push_back({0.0f, yTop, 0.0f, 0.0f, 1.0f, 0.0f});
     unsigned int topStartIdx = static_cast<unsigned int>(vertices.size());
     for (int i = 0; i <= slices; ++i) {
-        float theta = float(i) * 2.0f * pi / float(slices);
+        float theta = static_cast<float>(i) * 2.0f * pi / static_cast<float>(slices);
         vertices.push_back({radius * cosf(theta), yTop, radius * sinf(theta), 0.0f, 1.0f, 0.0f});
     }
     for (int i = 0; i < slices; ++i) {
@@ -210,7 +210,7 @@ void buildCylinderMesh(MeshBuffer& mesh, float radius, float height, int slices)
     vertices.push_back({0.0f, yBot, 0.0f, 0.0f, -1.0f, 0.0f});
     unsigned int botStartIdx = static_cast<unsigned int>(vertices.size());
     for (int i = 0; i <= slices; ++i) {
-        float theta = float(i) * 2.0f * pi / float(slices);
+        float theta = static_cast<float>(i) * 2.0f * pi / static_cast<float>(slices);
         vertices.push_back({radius * cosf(theta), yBot, radius * sinf(theta), 0.0f, -1.0f, 0.0f});
     }
     for (int i = 0; i < slices; ++i) {
@@ -235,12 +235,12 @@ void buildConeMesh(MeshBuffer& mesh, float base, float height, int slices, int s
     float nRad = 1.0f / nLen;
 
     for (int j = 0; j <= stacks; ++j) {
-        float frac = float(j) / float(stacks);
+        float frac = static_cast<float>(j) / static_cast<float>(stacks);
         float z = height * frac;
         float r = base * (1.0f - frac);
 
         for (int i = 0; i <= slices; ++i) {
-            float theta = float(i) * 2.0f * pi / float(slices);
+            float theta = static_cast<float>(i) * 2.0f * pi / static_cast<float>(slices);
             float c = cosf(theta), s = sinf(theta);
             float x = r * c;
             float y = r * s;
@@ -272,7 +272,7 @@ void buildConeMesh(MeshBuffer& mesh, float base, float height, int slices, int s
     vertices.push_back({0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f});
     unsigned int baseStartIdx = static_cast<unsigned int>(vertices.size());
     for (int i = 0; i <= slices; ++i) {
-        float theta = float(i) * 2.0f * pi / float(slices);
+        float theta = static_cast<float>(i) * 2.0f * pi / static_cast<float>(slices);
         vertices.push_back({base * cosf(theta), base * sinf(theta), 0.0f, 0.0f, 0.0f, -1.0f});
     }
     for (int i = 0; i < slices; ++i) {
@@ -293,11 +293,11 @@ void buildTorusMesh(MeshBuffer& mesh, float innerRadius, float outerRadius, int 
     const float pi = 3.14159265358979323846f;
 
     for (int i = 0; i <= rings; ++i) {
-        float phi = float(i) * 2.0f * pi / float(rings);
+        float phi = static_cast<float>(i) * 2.0f * pi / static_cast<float>(rings);
         float cphi = cosf(phi), sphi = sinf(phi);
 
         for (int j = 0; j <= sides; ++j) {
-            float psi = float(j) * 2.0f * pi / float(sides);
+            float psi = static_cast<float>(j) * 2.0f * pi / static_cast<float>(sides);
             float cpsi = cosf(psi), spsi = sinf(psi);
 
             float px = (outerRadius + innerRadius * cpsi) * cphi;

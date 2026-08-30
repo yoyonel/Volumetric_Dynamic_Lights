@@ -23,7 +23,7 @@
 
 static float referenceAlpha = 0.8f;
 
-unsigned long oglState = GLSM_STATE_DEFAULT;
+static unsigned long oglState = GLSM_STATE_DEFAULT;
 
 void glsm_referenceAlpha(float refAlpha) {
     referenceAlpha = refAlpha;
@@ -146,13 +146,13 @@ void glsm_state(unsigned long newState) {
 
     if (diff & (GLSM_SRCBLEND_BITS | GLSM_DSTBLEND_BITS)) {
         if (((newState & GLSM_SRCBLEND_BITS) == GLSM_SRCBLEND_DISABLED) ||
-            ((newState & GLSM_SRCBLEND_BITS) == GLSM_DSTBLEND_DISABLED)) {
+            ((newState & GLSM_DSTBLEND_BITS) == GLSM_DSTBLEND_DISABLED)) {
             glDisable(GL_BLEND);
         } else {
             GLenum sfactor = GL_ONE, dfactor = GL_ONE;  // default value to not have OpenGL error
 
             if (((oglState & GLSM_SRCBLEND_BITS) == GLSM_SRCBLEND_DISABLED) ||
-                ((oglState & GLSM_SRCBLEND_BITS) == GLSM_DSTBLEND_DISABLED))
+                ((oglState & GLSM_DSTBLEND_BITS) == GLSM_DSTBLEND_DISABLED))
                 glEnable(GL_BLEND);
 
             switch (newState & GLSM_SRCBLEND_BITS) {

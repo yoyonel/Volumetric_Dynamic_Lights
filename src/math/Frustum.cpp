@@ -112,8 +112,8 @@ bool Frustum::pointInFrustum(const float* pos) const {
     float y = pos[1];
     float z = pos[2];
 
-    for (int p = 0; p < 6; p++) {
-        if (frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3] <= 0) {
+    for (const auto* p : frustum) {
+        if (p[0] * x + p[1] * y + p[2] * z + p[3] <= 0) {
             return false;
         }
     }
@@ -126,8 +126,8 @@ bool Frustum::sphereInFrustum(const float* pos, float radius) const {
     float y = pos[1];
     float z = pos[2];
 
-    for (int p = 0; p < 6; p++) {
-        float d = frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3];
+    for (const auto* p : frustum) {
+        float d = p[0] * x + p[1] * y + p[2] * z + p[3];
         if (d <= -radius) {
             return false;
         }
@@ -140,39 +140,15 @@ bool Frustum::cubeInFrustum(const float* pos, float sideSize) const {
     float y = pos[1];
     float z = pos[2];
 
-    for (int p = 0; p < 6; p++) {
-        if (frustum[p][0] * (x - sideSize) + frustum[p][1] * (y - sideSize) + frustum[p][2] * (z - sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSize) + frustum[p][1] * (y - sideSize) + frustum[p][2] * (z - sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSize) + frustum[p][1] * (y + sideSize) + frustum[p][2] * (z - sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSize) + frustum[p][1] * (y + sideSize) + frustum[p][2] * (z - sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSize) + frustum[p][1] * (y - sideSize) + frustum[p][2] * (z + sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSize) + frustum[p][1] * (y - sideSize) + frustum[p][2] * (z + sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSize) + frustum[p][1] * (y + sideSize) + frustum[p][2] * (z + sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSize) + frustum[p][1] * (y + sideSize) + frustum[p][2] * (z + sideSize) +
-                frustum[p][3] >
-            0)
-            continue;
+    for (const auto* p : frustum) {
+        if (p[0] * (x - sideSize) + p[1] * (y - sideSize) + p[2] * (z - sideSize) + p[3] > 0) continue;
+        if (p[0] * (x + sideSize) + p[1] * (y - sideSize) + p[2] * (z - sideSize) + p[3] > 0) continue;
+        if (p[0] * (x - sideSize) + p[1] * (y + sideSize) + p[2] * (z - sideSize) + p[3] > 0) continue;
+        if (p[0] * (x + sideSize) + p[1] * (y + sideSize) + p[2] * (z - sideSize) + p[3] > 0) continue;
+        if (p[0] * (x - sideSize) + p[1] * (y - sideSize) + p[2] * (z + sideSize) + p[3] > 0) continue;
+        if (p[0] * (x + sideSize) + p[1] * (y - sideSize) + p[2] * (z + sideSize) + p[3] > 0) continue;
+        if (p[0] * (x - sideSize) + p[1] * (y + sideSize) + p[2] * (z + sideSize) + p[3] > 0) continue;
+        if (p[0] * (x + sideSize) + p[1] * (y + sideSize) + p[2] * (z + sideSize) + p[3] > 0) continue;
 
         return false;
     }
@@ -185,39 +161,15 @@ bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, 
     float y = pos[1];
     float z = pos[2];
 
-    for (int p = 0; p < 6; p++) {
-        if (frustum[p][0] * (x - sideSizex) + frustum[p][1] * (y - sideSizey) + frustum[p][2] * (z - sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSizex) + frustum[p][1] * (y - sideSizey) + frustum[p][2] * (z - sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSizex) + frustum[p][1] * (y + sideSizey) + frustum[p][2] * (z - sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSizex) + frustum[p][1] * (y + sideSizey) + frustum[p][2] * (z - sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSizex) + frustum[p][1] * (y - sideSizey) + frustum[p][2] * (z + sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSizex) + frustum[p][1] * (y - sideSizey) + frustum[p][2] * (z + sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x - sideSizex) + frustum[p][1] * (y + sideSizey) + frustum[p][2] * (z + sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
-        if (frustum[p][0] * (x + sideSizex) + frustum[p][1] * (y + sideSizey) + frustum[p][2] * (z + sideSizez) +
-                frustum[p][3] >
-            0)
-            continue;
+    for (const auto* p : frustum) {
+        if (p[0] * (x - sideSizex) + p[1] * (y - sideSizey) + p[2] * (z - sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x + sideSizex) + p[1] * (y - sideSizey) + p[2] * (z - sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x - sideSizex) + p[1] * (y + sideSizey) + p[2] * (z - sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x + sideSizex) + p[1] * (y + sideSizey) + p[2] * (z - sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x - sideSizex) + p[1] * (y - sideSizey) + p[2] * (z + sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x + sideSizex) + p[1] * (y - sideSizey) + p[2] * (z + sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x - sideSizex) + p[1] * (y + sideSizey) + p[2] * (z + sideSizez) + p[3] > 0) continue;
+        if (p[0] * (x + sideSizex) + p[1] * (y + sideSizey) + p[2] * (z + sideSizez) + p[3] > 0) continue;
 
         return false;
     }
@@ -226,11 +178,11 @@ bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, 
 }
 
 bool Frustum::rectangleInFrustum(const float* v1, const float* v2, const float* v3, const float* v4) const {
-    for (int p = 0; p < 6; p++) {
-        if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
-        if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
-        if (frustum[p][0] * v3[0] + frustum[p][1] * v3[1] + frustum[p][2] * v3[2] + frustum[p][3] > 0) continue;
-        if (frustum[p][0] * v4[0] + frustum[p][1] * v4[1] + frustum[p][2] * v4[2] + frustum[p][3] > 0) continue;
+    for (const auto* p : frustum) {
+        if (p[0] * v1[0] + p[1] * v1[1] + p[2] * v1[2] + p[3] > 0) continue;
+        if (p[0] * v2[0] + p[1] * v2[1] + p[2] * v2[2] + p[3] > 0) continue;
+        if (p[0] * v3[0] + p[1] * v3[1] + p[2] * v3[2] + p[3] > 0) continue;
+        if (p[0] * v4[0] + p[1] * v4[1] + p[2] * v4[2] + p[3] > 0) continue;
 
         return false;
     }
@@ -239,10 +191,10 @@ bool Frustum::rectangleInFrustum(const float* v1, const float* v2, const float* 
 }
 
 bool Frustum::triangleInFrustum(const float* v1, const float* v2, const float* v3) const {
-    for (int p = 0; p < 6; p++) {
-        if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
-        if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
-        if (frustum[p][0] * v3[0] + frustum[p][1] * v3[1] + frustum[p][2] * v3[2] + frustum[p][3] > 0) continue;
+    for (const auto* p : frustum) {
+        if (p[0] * v1[0] + p[1] * v1[1] + p[2] * v1[2] + p[3] > 0) continue;
+        if (p[0] * v2[0] + p[1] * v2[1] + p[2] * v2[2] + p[3] > 0) continue;
+        if (p[0] * v3[0] + p[1] * v3[1] + p[2] * v3[2] + p[3] > 0) continue;
 
         return false;
     }

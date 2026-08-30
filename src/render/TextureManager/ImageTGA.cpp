@@ -12,6 +12,8 @@
 
 #include "render/TextureManager/ImageTGA.h"
 
+#include <vector>
+
 #ifdef __linux__
 #include <cstdio>
 #endif
@@ -20,8 +22,8 @@
 #define TGA_A 3     // Alpha channel
 #define TGA_RLE 10  // RLE compressed TGA
 
-ImageTGA::ImageTGA() : Image(), bpp(0), width(0), height(0) {
-    datas = NULL;
+ImageTGA::ImageTGA() : bpp(0), width(0), height(0) {
+    datas = nullptr;
 }
 
 ImageTGA::~ImageTGA() {
@@ -33,9 +35,9 @@ bool ImageTGA::load(const char* filepath) {
     unsigned char length = 0;     // pixel offset from file begin
     unsigned char imageType = 0;  // image type
     unsigned char bits = 0;       // bpp
-    FILE* pFile = NULL;
+    FILE* pFile = fopen(filepath, "rb");
 
-    if ((pFile = fopen(filepath, "rb")) == NULL) {
+    if (pFile == nullptr) {
         return false;
     }
 
@@ -71,7 +73,7 @@ bool ImageTGA::load(const char* filepath) {
 
             // load all pixel line by line
             for (int y = 0; y < height; y++) {
-                unsigned char* line = &(datas[stride * y]);
+                unsigned char* line = &datas[stride * y];
 
                 fread(line, stride, 1, pFile);
 
@@ -115,7 +117,7 @@ bool ImageTGA::load(const char* filepath) {
 
         delete[] datas;
         datas = new unsigned char[stride * height];
-        unsigned char* colors = new unsigned char[channels];
+        std::vector<unsigned char> colors(static_cast<size_t>(channels));
 
         while (pixelCount < width * height) {
             fread(&rleID, sizeof(unsigned char), 1, pFile);
@@ -123,7 +125,7 @@ bool ImageTGA::load(const char* filepath) {
             if (rleID < 128) {
                 rleID++;
                 while (rleID) {
-                    fread(colors, sizeof(unsigned char) * channels, 1, pFile);
+                    fread(colors.data(), sizeof(unsigned char) * static_cast<size_t>(channels), 1, pFile);
 
                     datas[colorsRead + 0] = colors[2];
                     datas[colorsRead + 1] = colors[1];
@@ -137,7 +139,7 @@ bool ImageTGA::load(const char* filepath) {
                 }
             } else {
                 rleID -= 127;
-                fread(colors, sizeof(unsigned char) * channels, 1, pFile);
+                fread(colors.data(), sizeof(unsigned char) * static_cast<size_t>(channels), 1, pFile);
 
                 while (rleID) {
                     datas[colorsRead + 0] = colors[2];
@@ -152,8 +154,6 @@ bool ImageTGA::load(const char* filepath) {
                 }
             }
         }
-
-        delete[] colors;
     }
 
     fclose(pFile);
@@ -165,15 +165,15 @@ bool ImageTGA::load(const char* filepath) {
 }
 
 unsigned int ImageTGA::getWidth() {
-    return (unsigned int)width;
+    return static_cast<unsigned int>(width);
 }
 
 unsigned int ImageTGA::getHeight() {
-    return (unsigned int)height;
+    return static_cast<unsigned int>(height);
 }
 
 unsigned short ImageTGA::getBPP() {
-    return (unsigned int)bpp;
+    return static_cast<unsigned int>(bpp);
 }
 
 unsigned char* ImageTGA::getDatasPointer() {

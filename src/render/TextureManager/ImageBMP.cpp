@@ -6,7 +6,7 @@
 #endif
 
 ImageBMP::ImageBMP() : Image(), bmph{} {
-    datas = NULL;
+    datas = nullptr;
 }
 
 ImageBMP::~ImageBMP() {
@@ -15,11 +15,11 @@ ImageBMP::~ImageBMP() {
 
 bool ImageBMP::load(const char* filepath) {
     bool ret = false;
-    FILE* f = NULL;
+    FILE* f = nullptr;
 
     f = fopen(filepath, "rb");
 
-    if (f != NULL) {
+    if (f != nullptr) {
         // read header
         fread(&bmph.bfType1, 1, sizeof(BMP_BYTE), f);
         fread(&bmph.bfType2, 1, sizeof(BMP_BYTE), f);
@@ -44,14 +44,17 @@ bool ImageBMP::load(const char* filepath) {
             if (bmph.biBitCount == 24) {
                 ret = true;  // the file must exist and image at 8bit per channel (RGB)
 
-                datas = new unsigned char[(unsigned int)bmph.biWidth * (unsigned int)bmph.biHeight * 3];
+                datas = new unsigned char[static_cast<unsigned int>(bmph.biWidth) *
+                                          static_cast<unsigned int>(bmph.biHeight) * 3];
 
                 // load image's datas in BGR order
-                fread(&datas[0], sizeof(unsigned char), (unsigned int)bmph.biWidth * (unsigned int)bmph.biHeight * 3,
-                      f);
+                fread(&datas[0], sizeof(unsigned char),
+                      static_cast<unsigned int>(bmph.biWidth) * static_cast<unsigned int>(bmph.biHeight) * 3, f);
 
                 // swap component to have RGB order
-                for (unsigned int i = 0; i < (unsigned int)bmph.biWidth * (unsigned int)bmph.biHeight * 3; i += 3) {
+                for (unsigned int i = 0;
+                     i < static_cast<unsigned int>(bmph.biWidth) * static_cast<unsigned int>(bmph.biHeight) * 3;
+                     i += 3) {
                     unsigned char tmp = datas[i];
                     datas[i] = datas[i + 2];
                     datas[i + 2] = tmp;
@@ -68,15 +71,15 @@ bool ImageBMP::load(const char* filepath) {
 }
 
 unsigned int ImageBMP::getWidth() {
-    return (unsigned int)bmph.biWidth;
+    return static_cast<unsigned int>(bmph.biWidth);
 }
 
 unsigned int ImageBMP::getHeight() {
-    return (unsigned int)bmph.biHeight;
+    return static_cast<unsigned int>(bmph.biHeight);
 }
 
 unsigned short ImageBMP::getBPP() {
-    return (unsigned int)bmph.biBitCount;
+    return static_cast<unsigned int>(bmph.biBitCount);
 }
 
 unsigned char* ImageBMP::getDatasPointer() {
@@ -89,7 +92,7 @@ void ImageBMP::setBPP(int newBpp) {
 
 bool ImageBMP::captureAndSaveToDisk(const char* filePath, int x, int y, int width, int height) {
     FILE* f = fopen(filePath, "wb");
-    if (f != NULL) {
+    if (f != nullptr) {
         BMPHeader bmph;
         GLubyte* pixels = new GLubyte[width * height * 3];
         bmph.bfType1 = 'B';
@@ -146,7 +149,7 @@ bool ImageBMP::TextureToDisk(const char* filePath, int target, GLuint texId) {
     int width, height;
 
     FILE* f = fopen(filePath, "wb");
-    if (f != NULL) {
+    if (f != nullptr) {
         glEnable(target);
         glBindTexture(target, texId);
 
