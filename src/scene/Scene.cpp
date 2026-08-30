@@ -58,15 +58,21 @@ void renderSceneGeometry(GLuint objectMatUniform) {
     glColor3f(0.9f, 0.9f, 0.9f);
     mat.identity();
     glUniformMatrix4fv(objectMatUniform, 1, false, mat.toFloatPtr());
-    glBegin(GL_QUADS);
     {
         const float edgem = -100.0f;
         const float edgep = 100.0f;
-        glNormal3f(0.0f, 1.0f, 0.0f);
-        glVertex3f(edgem, -2.0f, edgem);
-        glVertex3f(edgem, -2.0f, edgep);
-        glVertex3f(edgep, -2.0f, edgep);
-        glVertex3f(edgep, -2.0f, edgem);
+        const float groundVertices[12] = {edgem, -2.0f, edgem, edgem, -2.0f, edgep,
+                                          edgep, -2.0f, edgep, edgep, -2.0f, edgem};
+        const float groundNormals[12] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glEnableClientState(GL_NORMAL_ARRAY);
+        glVertexPointer(3, GL_FLOAT, 0, groundVertices);
+        glNormalPointer(GL_FLOAT, 0, groundNormals);
+
+        glDrawArrays(GL_QUADS, 0, 4);
+
+        glDisableClientState(GL_NORMAL_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
     }
-    glEnd();
 }
