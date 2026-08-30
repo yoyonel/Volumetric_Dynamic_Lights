@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Stress test for Fullscreen <-> Windowed toggles with Golden Reference Frame Verification.
+Stress test and Golden Reference Suite for Static & Animated Configurations.
+Verifies pixel-exact deterministic rendering across full pipeline (Light motion, TAA, Blur, Res-div).
 """
 
 import sys
@@ -10,9 +11,12 @@ from PIL import Image
 import numpy as np
 
 GOLDEN_DIR = Path("tests/golden")
-REF_WINDOWED = GOLDEN_DIR / "golden_windowed_1280x720.png"
-REF_FULLSCREEN = GOLDEN_DIR / "golden_fullscreen_1920x1200.png"
-REF_FAST = GOLDEN_DIR / "golden_fast_1920x1200_div4.png"
+REF_STATIC_WIN = GOLDEN_DIR / "golden_windowed_1280x720.png"
+REF_STATIC_FS = GOLDEN_DIR / "golden_fullscreen_1920x1200.png"
+REF_ANIM_LIGHT = GOLDEN_DIR / "golden_anim_moving_light_1920x1200.png"
+REF_ANIM_TAA_BLUR = GOLDEN_DIR / "golden_anim_taa_blur_1920x1200.png"
+REF_ANIM_FAST = GOLDEN_DIR / "golden_anim_fast_div4_1920x1200.png"
+
 TMP_DIR = Path("tests/captures")
 TMP_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -65,57 +69,50 @@ def run_test():
         print(f"Error: Binary {binary} not found. Run make first.")
         sys.exit(1)
         
-    print("=== Golden Reference Test for all targets (run, run-fs, run-fast) ===")
+    print("=== Complete Golden Reference Test Suite (Static & Animated) ===")
     
-    # 1. Target: run (Windowed 1280x720, res-div 2)
-    dump_win = TMP_DIR / "test_windowed.png"
-    print("\n[Target: run] Verifying Windowed Mode (1280x720, res-div 2)...")
-    subprocess.run([
-        str(binary), "--width", "1280", "--height", "720",
-        "--moving-light", "0", "--noise", "0", "--no-ui", "--no-hud",
-        "--taa", "0", "--blur", "0", "--bench", "5", "--dump-frame", str(dump_win)
-    ], check=True, stdout=subprocess.DEVNULL)
+    targets = [
+        ("1. Static Windowed 720p", REF_STATIC_WIN, "test_static_windowed.png", "diff_static_windowed.png", "comp_static_windowed.png", [
+            "--width", "1280", "--height", "720",
+            "--moving-light", "0", "--noise", "0", "--no-ui", "--no-hud",
+            "--taa", "0", "--blur", "0", "--bench", "10"
+        ]),
+        ("2. Static Fullscreen 1200p", REF_STATIC_FS, "test_static_fullscreen.png", "diff_static_fullscreen.png", "comp_static_fullscreen.png", [
+            "--fullscreen", "--width", "1920", "--height", "1200",
+            "--moving-light", "0", "--noise", "0", "--no-ui", "--no-hud",
+            "--taa", "0", "--blur", "0", "--bench", "10"
+        ]),
+        ("3. Animated Moving Light (Frame 60)", REF_ANIM_LIGHT, "test_anim_moving_light.png", "diff_anim_light.png", "comp_anim_light.png", [
+            "--fullscreen", "--width", "1920", "--height", "1200",
+            "--moving-light", "1", "--noise", "0", "--no-ui", "--no-hud",
+            "--taa", "0", "--blur", "0", "--bench", "60"
+        ]),
+        ("4. Animated + TAA + Bilateral Blur (Frame 60)", REF_ANIM_TAA_BLUR, "test_anim_taa_blur.png", "diff_anim_taa_blur.png", "comp_anim_taa_blur.png", [
+            "--fullscreen", "--width", "1920", "--height", "1200",
+            "--moving-light", "1", "--noise", "0", "--no-ui", "--no-hud",
+            "--taa", "2", "--blur", "2", "--bench", "60"
+        ]),
+        ("5. Animated Fast Quarter-Res (Frame 60)", REF_ANIM_FAST, "test_anim_fast.png", "diff_anim_fast.png", "comp_anim_fast.png", [
+            "--fullscreen", "--width", "1920", "--height", "1200", "--res-div", "4",
+            "--moving-light", "1", "--noise", "0", "--no-ui", "--no-hud",
+            "--taa", "2", "--blur", "2", "--bench", "60"
+        ]),
+    ]
     
-    ok, msg = compare_images(dump_win, REF_WINDOWED, tolerance_mse=1.0)
-    generate_diff(dump_win, REF_WINDOWED, TMP_DIR / "diff_windowed.png", TMP_DIR / "compare_windowed.png")
-    if not ok:
-        print(f"❌ Target 'run' FAILED: {msg}")
-        sys.exit(1)
-    print(f"✓ Target 'run': {msg}")
-    
-    # 2. Target: run-fs (Fullscreen 1920x1200, res-div 2)
-    dump_fs = TMP_DIR / "test_fullscreen.png"
-    print("\n[Target: run-fs] Verifying Fullscreen Mode (1920x1200, res-div 2)...")
-    subprocess.run([
-        str(binary), "--fullscreen", "--width", "1920", "--height", "1200",
-        "--moving-light", "0", "--noise", "0", "--no-ui", "--no-hud",
-        "--taa", "0", "--blur", "0", "--bench", "5", "--dump-frame", str(dump_fs)
-    ], check=True, stdout=subprocess.DEVNULL)
-    
-    ok, msg = compare_images(dump_fs, REF_FULLSCREEN, tolerance_mse=1.0)
-    generate_diff(dump_fs, REF_FULLSCREEN, TMP_DIR / "diff_fullscreen.png", TMP_DIR / "compare_fullscreen.png")
-    if not ok:
-        print(f"❌ Target 'run-fs' FAILED: {msg}")
-        sys.exit(1)
-    print(f"✓ Target 'run-fs': {msg}")
-
-    # 3. Target: run-fast (Fullscreen 1920x1200, res-div 4)
-    dump_fast = TMP_DIR / "test_fast.png"
-    print("\n[Target: run-fast] Verifying Fast Fullscreen Mode (1920x1200, res-div 4)...")
-    subprocess.run([
-        str(binary), "--fullscreen", "--width", "1920", "--height", "1200", "--res-div", "4",
-        "--moving-light", "0", "--noise", "0", "--no-ui", "--no-hud",
-        "--taa", "0", "--blur", "0", "--bench", "5", "--dump-frame", str(dump_fast)
-    ], check=True, stdout=subprocess.DEVNULL)
-    
-    ok, msg = compare_images(dump_fast, REF_FAST, tolerance_mse=1.0)
-    generate_diff(dump_fast, REF_FAST, TMP_DIR / "diff_fast.png", TMP_DIR / "compare_fast.png")
-    if not ok:
-        print(f"❌ Target 'run-fast' FAILED: {msg}")
-        sys.exit(1)
-    print(f"✓ Target 'run-fast': {msg}")
-    
-    print("\n🎉 ALL TARGETS (run, run-fs, run-fast) PASSED GOLDEN VERIFICATION (MSE <= 1.0)!")
+    for name, ref_path, dump_name, diff_name, comp_name, args in targets:
+        dump_path = TMP_DIR / dump_name
+        print(f"\n[{name}] Verifying...")
+        cmd = [str(binary)] + args + ["--dump-frame", str(dump_path)]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        
+        ok, msg = compare_images(dump_path, ref_path, tolerance_mse=1.0)
+        generate_diff(dump_path, ref_path, TMP_DIR / diff_name, TMP_DIR / comp_name)
+        if not ok:
+            print(f"❌ {name} FAILED: {msg}")
+            sys.exit(1)
+        print(f"✓ {name}: {msg}")
+        
+    print("\n🎉 ALL 5 TARGETS PASSED COMPLETE GOLDEN VERIFICATION (MSE <= 1.0)!")
     sys.exit(0)
 
 if __name__ == "__main__":

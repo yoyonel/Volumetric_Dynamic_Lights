@@ -218,6 +218,9 @@ void App::display() {
     std::chrono::duration<float> elapsed = currentTime - sLastTime;
     sLastTime = currentTime;
     float dt = std::min(elapsed.count(), 0.1f);
+    if (gConfig.benchFrames > 0 && !gConfig.dumpFramePath.empty()) {
+        dt = 1.0f / 60.0f;  // Deterministic 60Hz step for golden reference validation
+    }
     m_totalTime += dt;
 
     m_camera.update(dt);

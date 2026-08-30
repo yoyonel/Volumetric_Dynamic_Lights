@@ -43,9 +43,14 @@ stress-fullscreen-fast: build
 	@chmod +x scripts/test_stress_fullscreen.sh
 	@./scripts/test_stress_fullscreen.sh $(BUILD_DIR)/Volumetric_Dynamic_Lights 50 40 "--res-div 4"
 
-# Golden reference frame verification across all targets (run, run-fs, run-fast)
+# Golden reference frame verification across all targets (static & animated)
 test-fullscreen-golden: build
 	@python3 scripts/test_stress_fullscreen_golden.py
+
+test-golden: test-fullscreen-golden
+
+capture-golden: build
+	@python3 scripts/capture_golden_references.py
 
 # Code quality & static analysis (Go-Task integration)
 fmt:
