@@ -453,10 +453,10 @@ static GLuint sScreenQuadVBO = 0;
 void renderScreenQuad() {
     if (sScreenQuadVAO == 0) {
         static const ScreenQuadVertex quadData[4] = {
-            {0.0f, 0.0f, 0.0f, 0.0f},
-            {1.0f, 0.0f, 1.0f, 0.0f},
+            {-1.0f, -1.0f, 0.0f, 0.0f},
+            {1.0f, -1.0f, 1.0f, 0.0f},
             {1.0f, 1.0f, 1.0f, 1.0f},
-            {0.0f, 1.0f, 0.0f, 1.0f},
+            {-1.0f, 1.0f, 0.0f, 1.0f},
         };
         glGenVertexArrays(1, &sScreenQuadVAO);
         glBindVertexArray(sScreenQuadVAO);
@@ -475,24 +475,9 @@ void renderScreenQuad() {
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0.0, 1.0, 0.0, 1.0, -1.0, 1.0);
-
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
-
     glBindVertexArray(sScreenQuadVAO);
     glDrawArrays(GL_QUADS, 0, 4);
     glBindVertexArray(0);
-
-    glMatrixMode(GL_MODELVIEW);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glMatrixMode(GL_MODELVIEW);
 }
 
 static float cube_vertex[] = {-0.5f, 0.5f,  0.5f,  // x neg

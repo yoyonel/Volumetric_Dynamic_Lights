@@ -210,6 +210,7 @@ bool PipelineRenderer::init() {
         printf("Gpu program not found!");
     } else {
         gpupSurface = GPUProgramManager::getInstance().getGPUProgram("Shader1");
+        gpupSurface_viewProjMat = gpupSurface->getUniformLocation("viewProjMat");
         gpupSurface_lightPosRad = gpupSurface->getUniformLocation("lightPosRad");
         gpupSurface_lightColor = gpupSurface->getUniformLocation("lightColor");
         gpupSurface_objectMat = gpupSurface->getUniformLocation("objectMat");
@@ -369,10 +370,15 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
         }
 
         cubeShadow->enableRenderToColorAndDepth();
-        glMatrixMode(GL_MODELVIEW);
-        glPushMatrix();
-        cubeShadow->saveAndSetProjectionMatrix();
         gpupSurface->bindGPUProgram();
+        glUniform4fv(static_cast<GLint>(gpupSurface_lightPosRad), 1, lightPosRad.toFloatPtr());
+        const Vector4 whiteColor(1.0f, 1.0f, 1.0f, 1.0f);
+        glUniform4fv(static_cast<GLint>(gpupSurface_lightColor), 1, whiteColor.toFloatPtr());
+
+        const float cubeShadowNear = 0.01f;
+        const float cubeShadowFar = lightPosRad.w;
+        Matrix4 shadowProj;
+        shadowProj.setPerspective(90.0f, 1.0f, cubeShadowNear, cubeShadowFar);
 
         for (int i = 0; i < numFaces; i++) {
             int f = facesToRender[i];
@@ -381,8 +387,10 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
             cubeShadow->clearFaceBuffer(cubeFace, true, true);
             cubeShadow->saveAndSetViewPort(cubeFace);
             Frustum& cubeFaceFrustum = cubeShadow->getFrustum(cubeFace);
-            glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(cubeFaceFrustum.getModelViewMat());
+            Matrix4 shadowModelView;
+            memcpy(shadowModelView.toFloatPtr(), cubeFaceFrustum.getModelViewMat(), sizeof(float) * 16);
+            Matrix4 cubeFaceVP = shadowProj * shadowModelView;
+            glUniformMatrix4fv(static_cast<GLint>(gpupSurface_viewProjMat), 1, false, cubeFaceVP.toFloatPtr());
 
             renderSceneGeometry(gpupSurface_objectMat);
 
@@ -390,16 +398,14 @@ void PipelineRenderer::renderShadowMapPass(const Vector4& lightPosRad, PointLigh
         }
 
         GPUProgram::unbindGPUProgram();
-        cubeShadow->restoreProjectionMatrix();
-        glMatrixMode(GL_MODELVIEW);
-        glPopMatrix();
         FrameBufferObject::disableRenderToColorDepth();
 
         light.isDirty = false;
     }
 }
 
-void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor) {
+void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor,
+                                           const Matrix4& viewProjMatrix) {
     lpMainFBO->enableRenderToColorAndDepth(0);
     lpMainFBO->saveAndSetViewPort();
     glClearColor(0.15f, 0.15f, 0.15f, 0.0f);
@@ -407,6 +413,7 @@ void PipelineRenderer::renderMainScenePass(const Vector4& lightPosRad, const Vec
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     gpupSurface->bindGPUProgram();
+    glUniformMatrix4fv(static_cast<GLint>(gpupSurface_viewProjMat), 1, false, viewProjMatrix.toFloatPtr());
     glUniform4fv(static_cast<GLint>(gpupSurface_lightPosRad), 1, lightPosRad.toFloatPtr());
     glUniform4fv(static_cast<GLint>(gpupSurface_lightColor), 1, lightColor.toFloatPtr());
 
@@ -735,13 +742,8 @@ void PipelineRenderer::renderPipeline(const FrameRenderParams& params) {
     Matrix4 invVP = lViewProjectionMatrix;
     invVP.inverse();
 
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    glMatrixMode(GL_MODELVIEW);
-    glLoadMatrixf(lViewProjectionMatrix.toFloatPtr());
-
     // 1. Main Scene Pass
-    renderMainScenePass(lightPosRad, lightColor);
+    renderMainScenePass(lightPosRad, lightColor, lViewProjectionMatrix);
 
     // 2. Shadow Map Pass
     renderShadowMapPass(lightPosRad, params.light, params.shadowCache, params.shadowTimeSliceMode);

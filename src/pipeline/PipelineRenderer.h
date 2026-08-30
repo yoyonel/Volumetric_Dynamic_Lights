@@ -107,7 +107,7 @@ class PipelineRenderer {
 
     void renderShadowMapPass(const Vector4& lightPosRad, PointLightState& light, bool shadowCache,
                              int shadowTimeSliceMode);
-    void renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor);
+    void renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor, const Matrix4& viewProjMatrix);
     void renderDepthDownsamplePass();
     void renderVolumetricLightPass(const VolumetricRaymarchParams& params);
     void renderTemporalUpsamplingPass(const TemporalUpsampleParams& params);
@@ -116,6 +116,7 @@ class PipelineRenderer {
 
     // GPU Programs & Uniforms
     const GPUProgram* gpupSurface = nullptr;
+    GLuint gpupSurface_viewProjMat = 0;
     GLuint gpupSurface_lightPosRad = 0;
     GLuint gpupSurface_lightColor = 0;
     GLuint gpupSurface_objectMat = 0;

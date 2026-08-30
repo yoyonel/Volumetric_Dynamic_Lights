@@ -32,10 +32,10 @@
   - **Réalisation** : Classe `MeshBuffer` encapsulant `VAO + VBO + EBO`, rendu indexé `glDrawElements`, générateurs paramétriques natifs (`buildSphereMesh`, `buildCylinderMesh`, `buildTorusMesh`, `buildTeapotMesh`, `buildGroundPlaneMesh`), `renderScreenQuad` sur VAO/VBO statique. Élimination totale de GLUT / GLU pour la géométrie.
   - **Fichiers** : [`src/render/OGLShapes.h/.cpp`](../src/render/OGLShapes.h), [`src/scene/Scene.h/.cpp`](../src/scene/Scene.h).
 
-- [ ] **Tâche 1.2 : Élimination de la pile matricielle fixe OpenGL**
-  - **Problème** : Dépendance résiduelle à `glMatrixMode(GL_PROJECTION)`, `glPushMatrix()`, `glLoadMatrixf()` et `gl_ModelViewProjectionMatrix` dans `Shader.vp`.
-  - **Solution** : Passer explicitement la matrice `Matrix4 u_ModelViewProjection` comme `uniform mat4` dans tous les shaders de vertex.
-  - **Fichiers cibles** : [`assets/shaders/Shader.vp`](../assets/shaders/Shader.vp), [`assets/shaders/VolumetricPointLight.vp`](../assets/shaders/VolumetricPointLight.vp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 1.2 : Élimination de la pile matricielle fixe OpenGL (`glMatrixMode`, `gl_ModelViewProjectionMatrix`)**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Élimination totale de `gl_ModelViewProjectionMatrix` dans tous les vertex shaders (8 shaders post-process projetés directement en NDC $[-1, 1]$, `Shader.vp` avec `uniform mat4 viewProjMat` et `uniform mat4 objectMat`). Suppression de `glMatrixMode`, `glPushMatrix`, `glPopMatrix`, `glLoadMatrixf`, `glOrtho` dans `PipelineRenderer.cpp`, `OGLShapes.cpp`, `Scene.cpp`.
+  - **Fichiers** : [`assets/shaders/Shader.vp`](../assets/shaders/Shader.vp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp), [`src/render/OGLShapes.cpp`](../src/render/OGLShapes.cpp), [`src/scene/Scene.cpp`](../src/scene/Scene.cpp).
 
 - [ ] **Tâche 1.3 : Épuration des tokens et extensions obsolètes (ARB/EXT)**
   - **Problème** : Noms historiques `glActiveTextureARB`, `GL_RGBA16F_ARB`, `TextureCubeMapARB`.

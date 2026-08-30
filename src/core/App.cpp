@@ -327,9 +327,7 @@ void App::mouseButton(int button, int state, int x, int y) {
 }
 
 void App::mouseWheel(int button, int dir, int x, int y) {
-    (void)button;
-    (void)x;
-    (void)y;
+    ImGui_ImplGLUT_MouseWheelFunc(button, dir, x, y);
     const ImGuiIO& io = ImGui::GetIO();
     if (!io.WantCaptureMouse) {
         m_camera.onMouseWheel(dir);
