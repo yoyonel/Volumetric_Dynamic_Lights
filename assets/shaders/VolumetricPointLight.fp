@@ -19,8 +19,16 @@ uniform sampler3D noise3dTex;
 uniform sampler2D noise2dTex;
 uniform float4 noiseTexturesSize;
 uniform float2 noiseOffset;
-
 uniform float4 rtResolutionAndInv;
+uniform float phaseAnisotropy;
+
+// Henyey-Greenstein Normalized Phase Function (phase == 1.0 when g == 0.0)
+float henyeyGreensteinPhase(float cosTheta, float g)
+{
+    float g2 = g * g;
+    float denom = 1.0 + g2 - 2.0 * g * cosTheta;
+    return (1.0 - g2) / max(0.0001, denom * sqrt(denom));
+}
 
 
 // ad-hoc Attenuation
@@ -144,8 +152,9 @@ void main()
         float lightDirDepth = max(lightDirAbs.x, max(lightDirAbs.y, lightDirAbs.z));
         float curPosDepth = (-1.0 / lightDirDepth) * cubeShadowProjParam.x + cubeShadowProjParam.y;
         float shadow = (lightPointDepth > curPosDepth) ? 1.0 : 0.0;
+        float phase = (abs(phaseAnisotropy) < 0.001) ? 1.0 : henyeyGreensteinPhase(dot(lightDir / Ldist, viewVecNorm), phaseAnisotropy);
 
-        scatteredLightAmount += l1 * shadow;
+        scatteredLightAmount += l1 * shadow * phase;
     }
     
 #ifdef D_TRAPEZIUM_INTEGRAL

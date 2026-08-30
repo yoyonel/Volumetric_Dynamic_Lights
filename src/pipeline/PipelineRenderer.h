@@ -11,6 +11,8 @@
 #include <glut/glut.h>
 #endif
 
+#include <memory>
+
 #include "math/MathLib.h"
 #include "render/CubeBufferObject.h"
 #include "render/FrameBufferObject.h"
@@ -47,7 +49,7 @@ struct TemporalUpsampleParams {
 
 struct FrameRenderParams {
     const Camera3D& camera;
-    const PointLightState& light;
+    PointLightState& light;
     float totalTime = 0.0f;
     float elapsedTime = 0.0f;
     ViewportDimension viewport;
@@ -74,9 +76,9 @@ class PipelineRenderer {
     static bool dumpTexturePNG(const char* filepath, GLuint texId, int width, int height);
 
     // FBO getters
-    const FrameBufferObject* getMainFBO() const { return lpMainFBO; }
-    const FrameBufferObject* getVolumetricFBO(int idx) const { return lpVolumetricFBO[idx]; }
-    const FrameBufferObject* getHalfResDepthFBO(int idx) const { return lpHalfResDepthFBO[idx]; }
+    const FrameBufferObject* getMainFBO() const { return lpMainFBO.get(); }
+    const FrameBufferObject* getVolumetricFBO(int idx) const { return lpVolumetricFBO[idx].get(); }
+    const FrameBufferObject* getHalfResDepthFBO(int idx) const { return lpHalfResDepthFBO[idx].get(); }
     int getCurrentVolumetricFboId() const { return currentVolumetricFboId; }
 
     // Shaders getters
@@ -89,13 +91,14 @@ class PipelineRenderer {
     int useTemporalUpsampling = 2;  // 0=Off, 1=Blend, 2=TAA Upsampling
     int volumetricBlur = 2;         // 0=Off, 1=5-tap Bilateral, 2=9-tap Bilateral
     float maxCurrentFrameContribution = 0.3f;
+    float phaseAnisotropy = 0.0f;  // Mie scattering anisotropy (-1 to 1)
     bool depthAsRGBA = false;
 
    private:
-    const FrameBufferObject* getCurVolumetricFBO() const { return lpVolumetricFBO[currentVolumetricFboId]; }
-    const FrameBufferObject* getCurVolumDepthFBO() const { return lpHalfResDepthFBO[currentVolumetricFboId]; }
+    const FrameBufferObject* getCurVolumetricFBO() const { return lpVolumetricFBO[currentVolumetricFboId].get(); }
+    const FrameBufferObject* getCurVolumDepthFBO() const { return lpHalfResDepthFBO[currentVolumetricFboId].get(); }
 
-    void renderShadowMapPass(const Vector4& lightPosRad, const PointLightState& light, bool shadowCache,
+    void renderShadowMapPass(const Vector4& lightPosRad, PointLightState& light, bool shadowCache,
                              int shadowTimeSliceMode);
     void renderMainScenePass(const Vector4& lightPosRad, const Vector4& lightColor);
     void renderDepthDownsamplePass();
@@ -126,6 +129,7 @@ class PipelineRenderer {
     GLuint gpupVolumetricPointLight_cubeShadowProjParam = 0;
     GLuint gpupVolumetricPointLight_noiseTexturesSize = 0;
     GLuint gpupVolumetricPointLight_noiseOffset = 0;
+    GLuint gpupVolumetricPointLight_phaseAnisotropy = 0;
 
     const GPUProgram* gpupBilatDirBlur = nullptr;
     GLuint gpupBilatDirBlur_blurDirStep = 0;
@@ -167,12 +171,12 @@ class PipelineRenderer {
     unsigned int gu2dNoiseTextureSize = 8;
     unsigned int gu3dNoiseTextureSize = 16;
 
-    // Frame Buffers
-    FrameBufferObject* lpMainFBO = nullptr;
-    FrameBufferObject* lpVolumetricFBO[2] = {nullptr, nullptr};
-    FrameBufferObject* lpHalfResDepthFBO[2] = {nullptr, nullptr};
-    FrameBufferObject* lpTempHalfResColorFBO = nullptr;
-    CubeBufferObject* cubeShadow = nullptr;
+    // Frame Buffers (RAII managed)
+    std::unique_ptr<FrameBufferObject> lpMainFBO;
+    std::unique_ptr<FrameBufferObject> lpVolumetricFBO[2];
+    std::unique_ptr<FrameBufferObject> lpHalfResDepthFBO[2];
+    std::unique_ptr<FrameBufferObject> lpTempHalfResColorFBO;
+    std::unique_ptr<CubeBufferObject> cubeShadow;
     int currentVolumetricFboId = 0;
 
     // Temporal History

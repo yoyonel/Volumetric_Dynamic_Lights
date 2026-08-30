@@ -140,6 +140,7 @@ void render(AppConfig& config, PointLightState& light, PipelineRenderer& rendere
                 }
 
                 ImGui::Checkbox("Temporal Jitter Noise [N]", &renderer.useTemporalNoise);
+                ImGui::SliderFloat("Mie Anisotropy (g)", &renderer.phaseAnisotropy, -0.90f, 0.90f, "%.2f");
                 ImGui::SliderFloat("TAA Max Contribution", &renderer.maxCurrentFrameContribution, 0.05f, 0.50f, "%.2f");
 
                 const char* shadowResNames[] = {"64x64", "128x128", "256x256 (Default)", "512x512 (Ultra HD)"};
