@@ -393,7 +393,7 @@ void PipelineRenderer::renderShadowMapPass(int lightIdx, const Vector4& lightPos
 
             cubeShadow->clearFaceBuffer(cubeFace, true, true);
             cubeShadow->saveAndSetViewPort(cubeFace);
-            Frustum& cubeFaceFrustum = cubeShadow->getFrustum(cubeFace);
+            const Frustum& cubeFaceFrustum = cubeShadow->getFrustum(cubeFace);
             Matrix4 shadowModelView(cubeFaceFrustum.getModelViewMat());
             Matrix4 cubeFaceVP = shadowProj * shadowModelView;
             glUniformMatrix4fv(static_cast<GLint>(gpupSurface_viewProjMat), 1, false, cubeFaceVP.toFloatPtr());

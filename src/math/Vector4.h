@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -14,108 +13,78 @@
 #ifndef VECTOR4_H
 #define VECTOR4_H
 
+#include <cmath>
 #include <iostream>
 
 #include "math/MathLibFunc.h"
+#include "math/Vector3.h"
 
 /**
- *	A 4-components vector class
- *
- * @author Hillaire Sébastien
+ * A 4-component vector class.
  */
 class Vector4 {
-   private:
-   protected:
    public:
-    /**
-     *	x coordinate
-     */
-    float x;
-    /**
-     *	y coordinate
-     */
-    float y;
-    /**
-     *	z coordinate
-     */
-    float z;
-    /**
-     *	w coordinate
-     */
-    float w;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float w = 0.0f;
 
-    /**
-     *	constuctor.
-     */
-    inline Vector4(void) { x = y = z = w = 0.0f; }
-    /**
-     *	constructor with paramters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     * @param z : z coordinate
-     * @param w : w coordinate
-     */
-    inline Vector4(const float x, const float y, const float z, const float w) {
-        this->x = x;
-        this->y = y;
-        this->z = z;
-        this->w = w;
+    constexpr Vector4() noexcept : x(0.0f), y(0.0f), z(0.0f), w(0.0f) {}
+    constexpr Vector4(const float x, const float y, const float z, const float w) noexcept : x(x), y(y), z(z), w(w) {}
+    constexpr explicit Vector4(const Vector3& v, const float w = 0.0f) noexcept : x(v.x), y(v.y), z(v.z), w(w) {}
+
+    constexpr void set(const float newX, const float newY, const float newZ, const float newW) noexcept {
+        x = newX;
+        y = newY;
+        z = newZ;
+        w = newW;
     }
 
-    /**
-     *	use to set parameters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     * @param z : z coordinate
-     * @param w : w coordinate
-     */
-    inline void set(const float x, const float y, const float z, const float w) {
-        this->x = x;
-        this->y = y;
-        this->z = z;
-        this->w = w;
+    constexpr void zero() noexcept {
+        x = 0.0f;
+        y = 0.0f;
+        z = 0.0f;
+        w = 0.0f;
     }
-    /**
-     *	set the null vector
-     */
-    inline void zero(void) { x = y = z = w = 0.0f; }
 
-    inline float operator[](int i) const { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
-    inline float& operator[](int i) { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+    constexpr float operator[](int i) const noexcept { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+    constexpr float& operator[](int i) noexcept { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
 
-    inline Vector4 operator-() const { return Vector4(-x, -y, -z, -w); }
+    constexpr Vector4 operator-() const noexcept { return Vector4(-x, -y, -z, -w); }
 
-    inline Vector4 operator+(const Vector4& v) const { return Vector4(x + v.x, y + v.y, z + v.z, w + v.w); }
-    inline Vector4 operator-(const Vector4& v) const { return Vector4(x - v.x, y - v.y, z - v.z, w - v.w); }
-    inline Vector4 operator*(const Vector4& v) const { return Vector4(x * v.x, y * v.y, z * v.z, w * v.w); }
-    inline Vector4 operator/(const Vector4& v) const { return Vector4(x / v.x, y / v.y, z / v.z, w / v.w); }
+    constexpr Vector4 operator+(const Vector4& v) const noexcept { return Vector4(x + v.x, y + v.y, z + v.z, w + v.w); }
+    constexpr Vector4 operator-(const Vector4& v) const noexcept { return Vector4(x - v.x, y - v.y, z - v.z, w - v.w); }
+    constexpr Vector4 operator*(const Vector4& v) const noexcept { return Vector4(x * v.x, y * v.y, z * v.z, w * v.w); }
+    constexpr Vector4 operator/(const Vector4& v) const noexcept { return Vector4(x / v.x, y / v.y, z / v.z, w / v.w); }
 
-    inline Vector4 operator*(const float v) const { return Vector4(x * v, y * v, z * v, w * v); }
+    constexpr Vector4 operator*(const float v) const noexcept { return Vector4(x * v, y * v, z * v, w * v); }
+    constexpr Vector4 operator/(const float v) const noexcept {
+        const float inv = 1.0f / v;
+        return Vector4(x * inv, y * inv, z * inv, w * inv);
+    }
 
-    inline Vector4& operator+=(const Vector4& v) {
+    Vector4& operator+=(const Vector4& v) noexcept {
         x += v.x;
         y += v.y;
         z += v.z;
         w += v.w;
         return *this;
     }
-    inline Vector4& operator-=(const Vector4& v) {
+    Vector4& operator-=(const Vector4& v) noexcept {
         x -= v.x;
         y -= v.y;
         z -= v.z;
         w -= v.w;
         return *this;
     }
-    inline Vector4& operator*=(const Vector4& v) {
+    Vector4& operator*=(const Vector4& v) noexcept {
         x *= v.x;
         y *= v.y;
         z *= v.z;
         w *= v.w;
         return *this;
     }
-    inline Vector4& operator/=(const Vector4& v) {
+    Vector4& operator/=(const Vector4& v) noexcept {
         x /= v.x;
         y /= v.y;
         z /= v.z;
@@ -123,29 +92,29 @@ class Vector4 {
         return *this;
     }
 
-    inline Vector4& operator+=(const float v) {
+    Vector4& operator+=(const float v) noexcept {
         x += v;
         y += v;
         z += v;
         w += v;
         return *this;
     }
-    inline Vector4& operator-=(const float v) {
+    Vector4& operator-=(const float v) noexcept {
         x -= v;
         y -= v;
         z -= v;
-        z -= v;
+        w -= v;
         return *this;
     }
-    inline Vector4& operator*=(const float v) {
+    Vector4& operator*=(const float v) noexcept {
         x *= v;
         y *= v;
         z *= v;
         w *= v;
         return *this;
     }
-    inline Vector4& operator/=(const float v) {
-        float inv = 1.0f / v;
+    Vector4& operator/=(const float v) noexcept {
+        const float inv = 1.0f / v;
         x *= inv;
         y *= inv;
         z *= inv;
@@ -153,99 +122,58 @@ class Vector4 {
         return *this;
     }
 
-    inline const float* toFloatPtr(void) const { return &x; }
-    inline float* toFloatPtr(void) { return &x; }
+    const float* toFloatPtr() const noexcept { return &x; }
+    float* toFloatPtr() noexcept { return &x; }
+    const float* data() const noexcept { return &x; }
+    float* data() noexcept { return &x; }
 
-    inline bool operator==(const Vector4& v) const { return equals(v); }
-    inline bool operator!=(const Vector4& v) const {
-        if (x != v.x || y != v.y || z != v.z || w != v.w) return false;
-        return true;
+    constexpr bool operator==(const Vector4& v) const noexcept {
+        return (x == v.x) && (y == v.y) && (z == v.z) && (w == v.w);
+    }
+    constexpr bool operator!=(const Vector4& v) const noexcept {
+        return (x != v.x) || (y != v.y) || (z != v.z) || (w != v.w);
+    }
+    constexpr bool equals(const Vector4& v) const noexcept {
+        return (x == v.x) && (y == v.y) && (z == v.z) && (w == v.w);
     }
 
-    /**
-     *	Comparison fonction
-     *
-     * @param v : the vector to compare with this this
-     * @return true if both vectors are equal, els false.
-     */
-    inline bool equals(const Vector4& v) const { return ((x == v.x) && (y == v.y) && (z == v.z) && (w == v.w)); }
-
-    /**
-     *	Set all vector component to its aboslute value
-     */
-    inline void setPositiveValue() {
-        x = ABS(x);
-        y = ABS(y);
-        z = ABS(z);
-        w = ABS(w);
+    void setPositiveValue() noexcept {
+        x = std::abs(x);
+        y = std::abs(y);
+        z = std::abs(z);
+        w = std::abs(w);
     }
 
-    /**
-     *	return the length of the vector
-     *
-     * @return the length
-     */
-    inline float length(void) const { return sqrtf(x * x + y * y + z * z + w * w); }
-    /**
-     *	return the squared length of the vector
-     *
-     * @return the squared length
-     */
-    inline float lengthSquared(void) const { return (x * x + y * y + z * z + w * w); }
-    /**
-     *	normalize this vector
-     */
-    inline void normalize(void) {
-        float invLen = 1.0f / this->length();
-        x *= invLen;
-        y *= invLen;
-        z *= invLen;
-        w *= invLen;
+    float length() const noexcept { return std::sqrt(x * x + y * y + z * z + w * w); }
+    constexpr float lengthSquared() const noexcept { return (x * x + y * y + z * z + w * w); }
+
+    void normalize() noexcept {
+        const float len = length();
+        if (len > 0.0f) {
+            const float invLen = 1.0f / len;
+            x *= invLen;
+            y *= invLen;
+            z *= invLen;
+            w *= invLen;
+        }
     }
 
-    /**
-     *	compute a dot product
-     *
-     * @param v : the other vector used to compute the dot product
-     *
-     * @return the dot product result
-     */
-    inline float dot(const Vector4& v) const { return (x * v.x + y * v.y + z * v.z + w * v.w); }
+    constexpr float dot(const Vector4& v) const noexcept { return (x * v.x + y * v.y + z * v.z + w * v.w); }
 
-    /**
-     *	Linear interpolation. The result is stored in this vector.
-     *
-     * @param v1 : start quaternion
-     * @param v2 : end quaternion
-     * @param l : interpolation coefficient
-     */
-    inline void lerp(const Vector4& v1, const Vector4& v2, const float l) {
+    constexpr void lerp(const Vector4& v1, const Vector4& v2, const float l) noexcept {
         if (l <= 0.0f) {
-            (*this) = v1;
+            *this = v1;
         } else if (l >= 1.0f) {
-            (*this) = v2;
+            *this = v2;
         } else {
-            (*this) = v1 + (v2 - v1) * l;
+            *this = v1 + (v2 - v1) * l;
         }
     }
 
-    /**
-     *	Get the non oriented angle between this vector and an other vector.
-     *
-     * @pre : v is normalized
-     * @pre : this is normalized
-     *
-     * @param v : the other vector
-     *
-     * @return the angle in degree
-     */
-    inline float getAngle(const Vector4& v) {
-        float dotProd = this->dot(v);
-        if (y < 0.0f) {
-            return -acosf(dotProd) * (180.0f / PI);
-        } else {
-            return acosf(dotProd) * (180.0f / PI);
-        }
+    float getAngle(const Vector4& v) const noexcept {
+        const float dotProd = dot(v);
+        const float angle = std::acos(dotProd) * MATH_RAD2DEG;
+        return (y < 0.0f) ? -angle : angle;
     }
 };
 
@@ -258,4 +186,4 @@ extern const Vector4 vec4_Xaxis0;
 extern const Vector4 vec4_Yaxis0;
 extern const Vector4 vec4_Zaxis0;
 
-#endif
+#endif  // VECTOR4_H

@@ -1,7 +1,6 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
-*		   Somme method comme from David HENRY MD5 loader
+*		   Some methods inspired by David HENRY MD5 loader
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -15,155 +14,107 @@
 #ifndef QUATERNION_H
 #define QUATERNION_H
 
+#include <cmath>
 #include <iostream>
 
 #include "math/MathLibFunc.h"
 #include "math/Matrix4.h"
+#include "math/Vector3.h"
 
 /**
- *	A quaternion class.
- *
- * @author Hillaire Sébastien
- *
+ * A quaternion class for 3D rotations.
  */
 class Quaternion {
-   private:
-   protected:
    public:
-    /**
-     *	x coordinate
-     */
-    float x;
-    /**
-     *	y coordinate
-     */
-    float y;
-    /**
-     *	z coordinate
-     */
-    float z;
-    /**
-     *	w coordinate
-     */
-    float w;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float w = 1.0f;
 
-    /**
-     *	constructor
-     */
-    inline Quaternion(void) { x = y = z = w = 0.0f; }
-    /**
-     *	constructor with paramters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     * @param z : z coordinate
-     * @param w : w coordinate
-     */
-    inline Quaternion(const float x, const float y, const float z, const float w) {
-        this->x = x;
-        this->y = y;
-        this->z = z;
-        this->w = w;
+    constexpr Quaternion() noexcept : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
+    constexpr Quaternion(const float x, const float y, const float z, const float w) noexcept
+        : x(x), y(y), z(z), w(w) {}
+
+    constexpr void set(const float newX, const float newY, const float newZ, const float newW) noexcept {
+        x = newX;
+        y = newY;
+        z = newZ;
+        w = newW;
     }
 
-    /**
-     *	Use to modify parameters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     * @param z : z coordinate
-     * @param w : w coordinate
-     */
-    inline void set(const float x, const float y, const float z, const float w) {
-        this->x = x;
-        this->y = y;
-        this->z = z;
-        this->w = w;
-    }
-    /**
-     *	set the null quaterion!
-     */
-    inline void zero(void) { x = y = z = w = 0.0f; }
-
-    /**
-     *	compute w from x,y and z
-     */
-    inline void computeW(void) {
-        float t = 1.0f - (x * x) - (y * y) - (z * z);
-        if (t <= 0.0f)
-            w = 0.0f;
-        else
-            w = sqrtf(t);
+    constexpr void zero() noexcept {
+        x = 0.0f;
+        y = 0.0f;
+        z = 0.0f;
+        w = 0.0f;
     }
 
-    inline float operator[](int i) const { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
-    inline float& operator[](int i) { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
-
-    inline Quaternion operator-() const { return Quaternion(-x, -y, -z, -w); }
-
-    /**
-     *	Inverse the rotation of the quaternion
-     */
-    inline void negateRotation() {
-        this->x = -this->x;
-        this->y = -this->y;
-        this->z = -this->z;
+    void computeW() noexcept {
+        const float t = 1.0f - (x * x) - (y * y) - (z * z);
+        w = (t <= 0.0f) ? 0.0f : std::sqrt(t);
     }
 
-    inline Quaternion operator+(const Quaternion& v) const { return Quaternion(x + v.x, y + v.y, z + v.z, w + v.w); }
-    inline Quaternion operator-(const Quaternion& v) const { return Quaternion(x - v.x, y - v.y, z - v.z, w - v.w); }
-    inline Quaternion operator*(const Quaternion& q) const {
+    constexpr float operator[](int i) const noexcept { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+    constexpr float& operator[](int i) noexcept { return (i == 0) ? x : ((i == 1) ? y : ((i == 2) ? z : w)); }
+
+    constexpr Quaternion operator-() const noexcept { return Quaternion(-x, -y, -z, -w); }
+
+    constexpr void negateRotation() noexcept {
+        x = -x;
+        y = -y;
+        z = -z;
+    }
+
+    constexpr Quaternion operator+(const Quaternion& v) const noexcept {
+        return Quaternion(x + v.x, y + v.y, z + v.z, w + v.w);
+    }
+    constexpr Quaternion operator-(const Quaternion& v) const noexcept {
+        return Quaternion(x - v.x, y - v.y, z - v.z, w - v.w);
+    }
+    constexpr Quaternion operator*(const Quaternion& q) const noexcept {
         return Quaternion(w * q.x + x * q.w + y * q.z - z * q.y, w * q.y + y * q.w + z * q.x - x * q.z,
                           w * q.z + z * q.w + x * q.y - y * q.x, w * q.w - x * q.x - y * q.y - z * q.z);
     }
 
-    /**
-     *
-     */
-    inline void multVector3(const Quaternion& qIn, const Vector3& vIn) {
-        this->w = -(qIn.x * vIn.x) - (qIn.y * vIn.y) - (qIn.z * vIn.z);
-        this->x = (qIn.w * vIn.x) + (qIn.y * vIn.z) - (qIn.z * vIn.y);
-        this->y = (qIn.w * vIn.y) + (qIn.z * vIn.x) - (qIn.x * vIn.z);
-        this->z = (qIn.w * vIn.z) + (qIn.x * vIn.y) - (qIn.y * vIn.x);
+    constexpr void multVector3(const Quaternion& qIn, const Vector3& vIn) noexcept {
+        w = -(qIn.x * vIn.x) - (qIn.y * vIn.y) - (qIn.z * vIn.z);
+        x = (qIn.w * vIn.x) + (qIn.y * vIn.z) - (qIn.z * vIn.y);
+        y = (qIn.w * vIn.y) + (qIn.z * vIn.x) - (qIn.x * vIn.z);
+        z = (qIn.w * vIn.z) + (qIn.x * vIn.y) - (qIn.y * vIn.x);
     }
 
-    /**
-     *	Rotate a point around the quaternion
-     */
-    inline void rotatePoint(const Vector3& vIn, Vector3& vOut) const {
-        Quaternion tmp, inv, final;
-
-        inv = *this;
+    void rotatePoint(const Vector3& vIn, Vector3& vOut) const noexcept {
+        Quaternion tmp;
+        Quaternion inv = *this;
         inv.negateRotation();
         inv.normalize();
 
         tmp.multVector3(*this, vIn);
-        final = tmp * inv;
+        const Quaternion final = tmp * inv;
 
         vOut.set(final.x, final.y, final.z);
     }
 
-    inline Quaternion operator*(const float v) const { return Quaternion(x * v, y * v, z * v, w * v); }
+    constexpr Quaternion operator*(const float v) const noexcept { return Quaternion(x * v, y * v, z * v, w * v); }
 
-    inline Quaternion& operator+=(const Quaternion& q) {
+    Quaternion& operator+=(const Quaternion& q) noexcept {
         x += q.x;
         y += q.y;
         z += q.z;
         w += q.w;
         return *this;
     }
-    inline Quaternion& operator-=(const Quaternion& q) {
+    Quaternion& operator-=(const Quaternion& q) noexcept {
         x -= q.x;
         y -= q.y;
         z -= q.z;
         w -= q.w;
         return *this;
     }
-    inline Quaternion& operator*=(const Quaternion& q) {
-        float tx, ty, tz;
-        tx = w * q.x + x * q.w + y * q.z - z * q.y;
-        ty = w * q.y + y * q.w + z * q.x - x * q.z;
-        tz = w * q.z + z * q.w + x * q.y - y * q.x;
+    Quaternion& operator*=(const Quaternion& q) noexcept {
+        const float tx = w * q.x + x * q.w + y * q.z - z * q.y;
+        const float ty = w * q.y + y * q.w + z * q.x - x * q.z;
+        const float tz = w * q.z + z * q.w + x * q.y - y * q.x;
         w = w * q.w - x * q.x - y * q.y - z * q.z;
         x = tx;
         y = ty;
@@ -171,21 +122,21 @@ class Quaternion {
         return *this;
     }
 
-    inline Quaternion& operator+=(const float v) {
+    Quaternion& operator+=(const float v) noexcept {
         x += v;
         y += v;
         z += v;
         w += v;
         return *this;
     }
-    inline Quaternion& operator-=(const float v) {
+    Quaternion& operator-=(const float v) noexcept {
         x -= v;
         y -= v;
         z -= v;
-        z -= v;
+        w -= v;
         return *this;
     }
-    inline Quaternion& operator*=(const float v) {
+    Quaternion& operator*=(const float v) noexcept {
         x *= v;
         y *= v;
         z *= v;
@@ -193,92 +144,58 @@ class Quaternion {
         return *this;
     }
 
-    inline const float* toFloatPtr(void) const { return &x; }
-    inline float* toFloatPtr(void) { return &x; }
+    const float* toFloatPtr() const noexcept { return &x; }
+    float* toFloatPtr() noexcept { return &x; }
+    const float* data() const noexcept { return &x; }
+    float* data() noexcept { return &x; }
 
-    inline bool operator==(const Quaternion& q) const { return equals(q); }
-    inline bool operator!=(const Quaternion& q) const {
-        if (x != q.x || y != q.y || z != q.z || w != q.w) return false;
-        return true;
+    constexpr bool operator==(const Quaternion& q) const noexcept {
+        return (x == q.x) && (y == q.y) && (z == q.z) && (w == q.w);
+    }
+    constexpr bool operator!=(const Quaternion& q) const noexcept {
+        return (x != q.x) || (y != q.y) || (z != q.z) || (w != q.w);
+    }
+    constexpr bool equals(const Quaternion& q) const noexcept {
+        return (x == q.x) && (y == q.y) && (z == q.z) && (w == q.w);
     }
 
-    /**
-     *	Comparisonb function
-     *
-     * @param q : the quaternion to compare
-     * @return true if both are equals, else false.
-     */
-    inline bool equals(const Quaternion& q) const { return ((x == q.x) && (y == q.y) && (z == q.z) && (w == q.w)); }
-
-    /**
-     *	Set the absolute value of each quaternio parameters
-     */
-    inline void setPositiveValue() {
-        x = ABS(x);
-        y = ABS(y);
-        z = ABS(z);
-        w = ABS(w);
+    void setPositiveValue() noexcept {
+        x = std::abs(x);
+        y = std::abs(y);
+        z = std::abs(z);
+        w = std::abs(w);
     }
 
-    /**
-     *	Give the length of this quaternion
-     *
-     * @return the length
-     */
-    inline float length(void) const { return sqrtf(x * x + y * y + z * z + w * w); }
-    /**
-     *	Give the length squared of this quaternion
-     *
-     * @return the length squared
-     */
-    inline float lengthSquared(void) const { return (x * x + y * y + z * z + w * w); }
-    /**
-     *	Normalize this quaternion
-     */
-    inline void normalize(void) {
-        float invLen = 1.0f / this->length();
-        x *= invLen;
-        y *= invLen;
-        z *= invLen;
-        w *= invLen;
-    }
+    float length() const noexcept { return std::sqrt(x * x + y * y + z * z + w * w); }
+    constexpr float lengthSquared() const noexcept { return (x * x + y * y + z * z + w * w); }
 
-    /**
-     *	Compute a dot product
-     *
-     * @param q : the quaternino used to compute a dot product
-     *
-     * @return the dot product value
-     */
-    inline float dot(const Quaternion& q) const { return (x * q.x + y * q.y + z * q.z + w * q.w); }
-
-    /**
-     *	Linear interpolation. The result is stored in this quaterion.
-     *
-     * @param q1 : start quaternion
-     * @param q2 : end quaternion
-     * @param l : interpolation coefficient
-     */
-    inline void lerp(const Quaternion& q1, const Quaternion& q2, const float l) {
-        if (l <= 0.0f) {
-            (*this) = q1;
-        } else if (l >= 1.0f) {
-            (*this) = q2;
-        } else {
-            (*this) = q1 + (q2 - q1) * l;
+    void normalize() noexcept {
+        const float len = length();
+        if (len > 0.0f) {
+            const float invLen = 1.0f / len;
+            x *= invLen;
+            y *= invLen;
+            z *= invLen;
+            w *= invLen;
         }
     }
 
-    /**
-     *	Spherical interpolation. The result is stored in this quaterion.
-     *
-     * @param q1 : start quaternion
-     * @param q2 : end quaternion
-     * @param l : interpolation coefficient
-     */
-    inline void slerp(const Quaternion& q1, const Quaternion& q2, float t) {
+    constexpr float dot(const Quaternion& q) const noexcept { return (x * q.x + y * q.y + z * q.z + w * q.w); }
+
+    constexpr void lerp(const Quaternion& q1, const Quaternion& q2, const float l) noexcept {
+        if (l <= 0.0f) {
+            *this = q1;
+        } else if (l >= 1.0f) {
+            *this = q2;
+        } else {
+            *this = q1 + (q2 - q1) * l;
+        }
+    }
+
+    void slerp(const Quaternion& q1, const Quaternion& q2, float t) noexcept {
         Quaternion temp;
-        float cosom, scale0, scale1;
+        float scale0 = 0.0f;
+        float scale1 = 0.0f;
 
         if (t <= 0.0f) {
             *this = q1;
@@ -293,7 +210,7 @@ class Quaternion {
             return;
         }
 
-        cosom = q1.x * q2.x + q1.y * q2.y + q1.z * q2.z + q1.w * q2.w;
+        float cosom = q1.x * q2.x + q1.y * q2.y + q1.z * q2.z + q1.w * q2.w;
         if (cosom < 0.0f) {
             temp = -q2;
             cosom = -cosom;
@@ -302,10 +219,10 @@ class Quaternion {
         }
 
         if ((1.0f - cosom) > 1e-6f) {
-            float omega = acosf(cosom);
-            float sinom = 1.0f / sinf(omega);
-            scale0 = sinf((1.0f - t) * omega) * sinom;
-            scale1 = sinf(t * omega) * sinom;
+            const float omega = std::acos(cosom);
+            const float sinom = 1.0f / std::sin(omega);
+            scale0 = std::sin((1.0f - t) * omega) * sinom;
+            scale1 = std::sin(t * omega) * sinom;
         } else {
             scale0 = 1.0f - t;
             scale1 = t;
@@ -314,42 +231,29 @@ class Quaternion {
         *this = (q1 * scale0) + (temp * scale1);
     }
 
-    /**
-     *	inverse the rotation.
-     */
-    inline void inverse() {
-        this->x = -this->x;
-        this->y = -this->y;
-        this->z = -this->z;
+    constexpr void inverse() noexcept {
+        x = -x;
+        y = -y;
+        z = -z;
     }
 
-    /**
-     *	Convert this quaterion in a 4x4 matrix.
-     *
-     * @param mat : the resulting matrix
-     */
-    inline void toMatrix4(Matrix4& mat) {
+    void toMatrix4(Matrix4& mat) const noexcept {
         float* ptr = mat.toFloatPtr();
-        float wx, wy, wz;
-        float xx, yy, yz;
-        float xy, xz, zz;
-        float x2, y2, z2;
+        const float x2 = x + x;
+        const float y2 = y + y;
+        const float z2 = z + z;
 
-        x2 = x + x;
-        y2 = y + y;
-        z2 = z + z;
+        const float xx = x * x2;
+        const float xy = x * y2;
+        const float xz = x * z2;
 
-        xx = x * x2;
-        xy = x * y2;
-        xz = x * z2;
+        const float yy = y * y2;
+        const float yz = y * z2;
+        const float zz = z * z2;
 
-        yy = y * y2;
-        yz = y * z2;
-        zz = z * z2;
-
-        wx = w * x2;
-        wy = w * y2;
-        wz = w * z2;
+        const float wx = w * x2;
+        const float wy = w * y2;
+        const float wz = w * z2;
 
         mat.identity();
         ptr[0] = 1.0f - (yy + zz);
@@ -370,4 +274,4 @@ extern const Quaternion quat_Xaxis;
 extern const Quaternion quat_Yaxis;
 extern const Quaternion quat_Zaxis;
 
-#endif
+#endif  // QUATERNION_H

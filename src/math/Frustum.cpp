@@ -12,8 +12,6 @@
 
 Frustum::Frustum() : frustum{}, modl{}, proj{}, clip{} {}
 
-Frustum::~Frustum() {}
-
 void Frustum::update() {
     float t;
 
@@ -109,47 +107,35 @@ void Frustum::update() {
     frustum[5][3] /= t;
 }
 
-bool Frustum::pointInFrustum(const float* pos) {
+bool Frustum::pointInFrustum(const float* pos) const {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
 
     for (int p = 0; p < 6; p++) {
         if (frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3] <= 0) {
-            // le point est du mauvais coté d'un des plan donc n'est pas dans le frustum
             return false;
         }
     }
 
-    // le point est du bon coté de tout les plan
     return true;
 }
 
-bool Frustum::sphereInFrustum(const float* pos, float radius) {
+bool Frustum::sphereInFrustum(const float* pos, float radius) const {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
-    int c = 0;  // le compteur
 
-    for (int p = 0; p < 6; p++)  // pour tous les plans
-    {
+    for (int p = 0; p < 6; p++) {
         float d = frustum[p][0] * x + frustum[p][1] * y + frustum[p][2] * z + frustum[p][3];
-
-        if (d <= -radius)  //
-        {
-            // la boule est du mauvais coté du plan(signe négatif)
-            // et elle est plus loin que son rayon donc elle est en dehors du frustum
+        if (d <= -radius) {
             return false;
-        }
-        if (d > radius) {
-            // la boule ne touche pas un plan et est du bon coté
-            c++;
         }
     }
     return true;
 }
 
-bool Frustum::cubeInFrustum(const float* pos, float sideSize) {
+bool Frustum::cubeInFrustum(const float* pos, float sideSize) const {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
@@ -188,15 +174,13 @@ bool Frustum::cubeInFrustum(const float* pos, float sideSize) {
             0)
             continue;
 
-        // aucun des vertices ne sont du bon coté du plan p : le cube est en dehors du frustum
         return false;
     }
 
-    // le cube est dans le frustum
     return true;
 }
 
-bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez) {
+bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, float sideSizez) const {
     float x = pos[0];
     float y = pos[1];
     float z = pos[2];
@@ -235,44 +219,38 @@ bool Frustum::paveInFrustum(const float* pos, float sideSizex, float sideSizey, 
             0)
             continue;
 
-        // aucun des vertices ne sont du bon coté du plan p : le cube est en dehors du frustum
         return false;
     }
 
-    // le cube est dans le frustum
     return true;
 }
 
-bool Frustum::rectangleInFrustum(const float* v1, const float* v2, const float* v3, const float* v4) {
+bool Frustum::rectangleInFrustum(const float* v1, const float* v2, const float* v3, const float* v4) const {
     for (int p = 0; p < 6; p++) {
         if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v3[0] + frustum[p][1] * v3[1] + frustum[p][2] * v3[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v4[0] + frustum[p][1] * v4[1] + frustum[p][2] * v4[2] + frustum[p][3] > 0) continue;
 
-        // aucun des vertices ne sont du bon coté du plan p : le cube est en dehors du frustum
         return false;
     }
 
-    // le cube est dans le frustum
     return true;
 }
 
-bool Frustum::triangleInFrustum(const float* v1, const float* v2, const float* v3) {
+bool Frustum::triangleInFrustum(const float* v1, const float* v2, const float* v3) const {
     for (int p = 0; p < 6; p++) {
         if (frustum[p][0] * v1[0] + frustum[p][1] * v1[1] + frustum[p][2] * v1[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v2[0] + frustum[p][1] * v2[1] + frustum[p][2] * v2[2] + frustum[p][3] > 0) continue;
         if (frustum[p][0] * v3[0] + frustum[p][1] * v3[1] + frustum[p][2] * v3[2] + frustum[p][3] > 0) continue;
 
-        // aucun des vertices ne sont du bon coté du plan p : le cube est en dehors du frustum
         return false;
     }
 
-    // le cube est dans le frustum
     return true;
 }
 
-void Frustum::getClippingVolume(ClippingVolume* cv) {
+void Frustum::getClippingVolume(ClippingVolume* cv) const {
     cv->clipPlanes[0][0] = frustum[0][0];
     cv->clipPlanes[0][1] = frustum[0][1];
     cv->clipPlanes[0][2] = frustum[0][2];
@@ -540,11 +518,10 @@ void BoundingBox::computeLimitInverse() {
     this->sizez = (this->maxz - this->minz) / 2.0f;
 }
 
-bool BoundingBox::collide(const BoundingBox* aabb) {
-    if (((this->minx < aabb->maxx) && (this->maxx > aabb->minx)) &&  // sur x
-        ((this->miny < aabb->maxy) && (this->maxy > aabb->miny)) &&  // sur y
-        ((this->minz < aabb->maxz) && (this->maxz > aabb->minz)))    // sur z
-    {
+bool BoundingBox::collide(const BoundingBox* aabb) const {
+    if (((this->minx < aabb->maxx) && (this->maxx > aabb->minx)) &&
+        ((this->miny < aabb->maxy) && (this->maxy > aabb->miny)) &&
+        ((this->minz < aabb->maxz) && (this->maxz > aabb->minz))) {
         return true;
     }
     return false;

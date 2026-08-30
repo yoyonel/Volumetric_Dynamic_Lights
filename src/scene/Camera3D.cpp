@@ -225,12 +225,6 @@ void Camera3D::update(float dt) {
     position += velocity * dt;
 }
 
-void Camera3D::multOpenGLMatrix() {
-    Matrix4 mat;
-    getViewMatrix(mat);
-    glMultMatrixf(mat.toFloatPtr());
-}
-
 void Camera3D::getViewMatrix(Matrix4& mat) const {
     // 100% suckless-ogl glm_lookat equivalent
     Vector3 f = front;

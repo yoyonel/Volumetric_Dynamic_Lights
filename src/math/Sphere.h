@@ -13,118 +13,63 @@
 #ifndef SPHERE_H
 #define SPHERE_H
 
+#include <cmath>
+
 #include "math/MathLibFunc.h"
 #include "math/Vector3.h"
 
 /**
- *	A sphere class. The sphere is caracterized by its center and radius.
- *
- * @author Hillaire Sébastien
+ * A 3D sphere characterized by its center point and radius.
  */
 class Sphere {
    private:
-    /**
-     * the radius of the sphere
-     * REM : must be >0
-     */
-    float r;
+    float r = 1.0f;
 
    public:
-    /**
-     * sphere center
-     */
     Vector3 c;
 
-    /**
-     *	constructor
-     */
-    inline Sphere(void) : r(1.0f), c(0.0f, 0.0f, 0.0f) {}
+    constexpr Sphere() noexcept : r(1.0f), c(0.0f, 0.0f, 0.0f) {}
+    constexpr Sphere(const Vector3& c, const float r) noexcept : r((r < 0.0f) ? -r : r), c(c) {}
 
-    /**
-     *	constructor with parameters.
-     *
-     * @param c : center
-     * @param r : radius
-     *
-     * @pre : r>=0
-     */
-    inline Sphere(const Vector3& c, const float r) : r(ABS(r)), c(c) {}
+    constexpr float getRadius() const noexcept { return r; }
 
-    /**
-     * radius accessor
-     *
-     * @return the radius. (always a positive value)
-     */
-    inline float getRadius() const { return this->r; }
+    void setRadius(float newR) noexcept { r = std::abs(newR); }
 
-    /**
-     * radius modifier
-     *
-     * @param r : the radius. if r is negative, we use the absolute value.
-     */
-    inline void setRadius(float r) { this->r = ABS(r); }
-
-    /**
-     *	Sphere modifier
-     *
-     * @param c : center
-     * @param r : radius
-     */
-    inline void set(const Vector3& c, const float r) {
-        this->c = c;
-        this->r = ABS(r);
+    void set(const Vector3& newC, const float newR) noexcept {
+        c = newC;
+        r = std::abs(newR);
     }
 
-    inline bool operator==(const Sphere& s) const { return equals(s); }
-    inline bool operator!=(const Sphere& s) const { return !equals(s); }
+    constexpr bool operator==(const Sphere& s) const noexcept { return equals(s); }
+    constexpr bool operator!=(const Sphere& s) const noexcept { return !equals(s); }
+    constexpr bool equals(const Sphere& s) const noexcept { return (r == s.r) && (c == s.c); }
 
-    /**
-     *	Comparison function
-     *
-     * @param s : the sphere to compare with
-     * @return true if both sphere are equals, else false
-     */
-    inline bool equals(const Sphere& s) const { return ((r == s.r) && (c == s.c)); }
+    void intersectSphere(const Vector3& dO, const Vector3& dV, Vector3& dest) const noexcept {
+        const Vector3 Q = c - dO;
+        const float qLen = Q.length();
+        const float v = Q.dot(dV);
+        const float d = (r * r) - (qLen * qLen - v * v);
 
-    /**
-     *	Compute the intersection point between this sphere and a line who pass on a point.
-     *
-     * @param dO : the point
-     * @param dV : the line direction
-     * @param dest : the intersection point. REM : dest is vec3_origin if there is no intersection point
-     */
-    inline void intersectSphere(const Vector3& dO, const Vector3& dV, Vector3& dest) const {
-        Vector3 Q = c - dO;
-        float qLen = Q.length();
-        float v = Q.dot(dV);
-        float d = (r * r) - (qLen * qLen - v * v);
-
-        if (d < 0.0f)
+        if (d < 0.0f) {
             dest = vec3_origin;
-        else
-            dest = dO + dV * (v - sqrtf(d));
+        } else {
+            dest = dO + dV * (v - std::sqrt(d));
+        }
     }
 
-    /**
-     *	Compute the intersection point between this sphere and a line who pass on a point.
-     *
-     * @param dO : the point
-     * @param dV : the line direction
-     * @return the intersection point distance. -1 if there is no intersection point
-     */
-    inline float intersectSphere(const Vector3& dO, const Vector3& dV) const {
-        Vector3 Q = c - dO;
-        float qLen = Q.length();
-        float v = Q.dot(dV);
-        float d = (r * r) - (qLen * qLen - v * v);
+    float intersectSphere(const Vector3& dO, const Vector3& dV) const noexcept {
+        const Vector3 Q = c - dO;
+        const float qLen = Q.length();
+        const float v = Q.dot(dV);
+        const float d = (r * r) - (qLen * qLen - v * v);
 
-        if (d < 0.0f)
+        if (d < 0.0f) {
             return -1.0f;
-        else
-            return (v - sqrtf(d));
+        }
+        return v - std::sqrt(d);
     }
 };
 
 extern const Sphere sphere_ident;
 
-#endif
+#endif  // SPHERE_H

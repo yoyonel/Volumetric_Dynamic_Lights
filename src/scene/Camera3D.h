@@ -60,7 +60,7 @@ class Camera3D : public OrientPos {
 
    public:
     Camera3D();
-    ~Camera3D();
+    ~Camera3D() override;
 
     void reset(const Vector3& pos, float initialYawDeg, float initialPitchDeg);
     void update(float dt);
@@ -88,7 +88,6 @@ class Camera3D : public OrientPos {
     float getYaw() const { return this->yaw; }
     float getPitch() const { return this->pitch; }
 
-    void multOpenGLMatrix() override;
     void getViewMatrix(Matrix4& mat) const;
     Matrix4 getViewMatrix() const;
 

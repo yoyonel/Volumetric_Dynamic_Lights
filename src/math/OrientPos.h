@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -17,137 +16,61 @@
 #include "math/MathLib.h"
 
 /**
- *	This class represent the position and orientation of a objet in a 3D virtual environment
- *
- * @author Hillaire Sébastien
+ * Represents the position and orientation of an entity in 3D space.
  */
 class OrientPos {
    private:
-    /**
-     *
-     */
     void genLocalBaseFromYPRAngles();
 
    protected:
-    /**
-     *	yaw angle
-     */
-    float yaw;
-    /**
-     *	pitch angle
-     */
-    float pitch;
-    /**
-     *	roll angle
-     */
-    float roll;
-    /**
-     *	position
-     */
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    float roll = 0.0f;
     Vector3 position;
-    /**
-     *	left vector
-     */
-    Vector3 X;
-    /**
-     *	up vector
-     */
-    Vector3 Y;
-    /**
-     *	forward vector
-     */
-    Vector3 Z;
+    Vector3 X = vec3_Xaxis;
+    Vector3 Y = vec3_Yaxis;
+    Vector3 Z = vec3_Zaxis;
 
    public:
-    /**
-     *	Constructor
-     */
     OrientPos();
-    /**
-     *	Destructor
-     */
-    ~OrientPos();
+    virtual ~OrientPos() = default;
 
-    /**
-     * @param v : position
-     */
-    inline void setPosition(const Vector3& v) { this->position = v; }
-    /**
-     * @param yaw : yaw angle
-     * @param pitch : pitch angle
-     * @param roll : roll angle
-     */
-    inline void setOrientation(float yaw, float pitch, float roll) {
-        this->yaw = yaw;
-        this->pitch = pitch;
-        this->roll = roll;
-        this->genLocalBaseFromYPRAngles();
+    void setPosition(const Vector3& v) noexcept { position = v; }
+    void setOrientation(float newYaw, float newPitch, float newRoll) noexcept {
+        yaw = newYaw;
+        pitch = newPitch;
+        roll = newRoll;
+        genLocalBaseFromYPRAngles();
     }
-    /**
-     * @param yaw : yaw angle
-     */
-    inline void setYaw(float yaw) {
-        this->yaw = yaw;
-        this->genLocalBaseFromYPRAngles();
+    void setYaw(float newYaw) noexcept {
+        yaw = newYaw;
+        genLocalBaseFromYPRAngles();
     }
-    /**
-     * @param pitch : pitch angle
-     */
-    inline void setPitch(float pitch) {
-        this->pitch = pitch;
-        this->genLocalBaseFromYPRAngles();
+    void setPitch(float newPitch) noexcept {
+        pitch = newPitch;
+        genLocalBaseFromYPRAngles();
     }
-    /**
-     * @param roll : roll angle
-     */
-    inline void setRoll(float roll) {
-        this->roll = roll;
-        this->genLocalBaseFromYPRAngles();
+    void setRoll(float newRoll) noexcept {
+        roll = newRoll;
+        genLocalBaseFromYPRAngles();
     }
 
-    /**
-     * @param v : the position
-     */
-    inline void getPosition(Vector3& v) const { v = this->position; }
-    inline const Vector3& getPosition() const { return this->position; }
-    /**
-     * @param yaw : yaw angle
-     * @param pitch : pitch angle
-     * @param roll : roll angle
-     */
-    inline void getOrientation(float& yaw, float& pitch, float& roll) {
-        yaw = this->yaw;
-        pitch = this->pitch;
-        roll = this->roll;
+    void getPosition(Vector3& v) const noexcept { v = position; }
+    const Vector3& getPosition() const noexcept { return position; }
+
+    void getOrientation(float& outYaw, float& outPitch, float& outRoll) const noexcept {
+        outYaw = yaw;
+        outPitch = pitch;
+        outRoll = roll;
     }
-    /**
-     * @param yaw : yaw angle
-     */
-    inline void getYaw(float& yaw) { yaw = this->yaw; }
-    /**
-     * @param pitch : pitch angle
-     */
-    inline void getPitch(float& pitch) { pitch = this->pitch; }
-    /**
-     * @param roll : roll angle
-     */
-    inline void getRoll(float& roll) { roll = this->roll; }
+    void getYaw(float& outYaw) const noexcept { outYaw = yaw; }
+    void getPitch(float& outPitch) const noexcept { outPitch = pitch; }
+    void getRoll(float& outRoll) const noexcept { outRoll = roll; }
 
-    /**
-     *	Transform v from global space into this local space
-     * @param v : the point to transform (param and result)
-     */
-    void transformIntoLocalSpace(Vector3& v);
-    /**
-     *	Transform back  v from this local space to global space
-     * @param v : the point to transform (param and result)
-     */
-    void transformBackFromLocalSpace(Vector3& v);
+    void transformIntoLocalSpace(Vector3& v) const noexcept;
+    void transformBackFromLocalSpace(Vector3& v) const noexcept;
 
-    void renderDebug();
-    virtual void multOpenGLMatrix();
-
-    void getMatrix(Matrix4& m);
+    void getMatrix(Matrix4& m) const noexcept;
 };
 
-#endif
+#endif  // OGLTOOLS_ORIENTPOS

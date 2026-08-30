@@ -74,11 +74,10 @@
   - **Réalisation** : Tous les FBO (`lpMainFBO`, `lpVolumetricFBO`, `lpHalfResDepthFBO`, `cubeShadow`) sont encapsulés dans des `std::unique_ptr` avec libération automatique.
   - **Fichiers** : [`src/pipeline/PipelineRenderer.h`](../src/pipeline/PipelineRenderer.h), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
 
-- [ ] **Tâche 3.2 : Modernisation de MathLib**
-  - **Objectif** :
-    - Remplacer les unions C brutes par des structures typées avec accesseurs `constexpr`.
-    - Harmoniser toute la documentation et commentaires internes en anglais technique standard.
-  - **Fichiers cibles** : [`src/math/Vector3.h`](../src/math/Vector3.h), [`src/math/Matrix4.h`](../src/math/Matrix4.h), [`src/math/Quaternion.h`](../src/math/Quaternion.h).
+- [x] **Tâche 3.2 : Modernisation de MathLib**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Réécriture complète moderne C++14/17 de toute la bibliothèque mathématique (`Vector2`, `Vector3`, `Vector4`, `Matrix4`, `Quaternion`, `Plane`, `Sphere`, `Frustum`, `OrientPos`, `MathLibFunc`). Constructeurs et opérateurs `constexpr`, `noexcept`, accesseurs uniformes `data()` / `toFloatPtr()`, suppression des dépendances OpenGL obsolètes (`glMultMatrixf`, `glBegin/glEnd`), correction de bugs historiques (duplicate decrement), et documentation technique en anglais standard.
+  - **Fichiers** : [`src/math/`](../src/math/).
 
 - [x] **Tâche 3.3 : Élimination du code mort historique**
   - **État** : ✅ **Complété le 30 Août 2026**

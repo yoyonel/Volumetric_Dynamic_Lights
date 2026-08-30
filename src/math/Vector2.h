@@ -13,217 +13,140 @@
 #ifndef VECTOR2_H
 #define VECTOR2_H
 
+#include <cmath>
 #include <iostream>
 
 #include "math/MathLibFunc.h"
 
 /**
- *	A 2-components vector class
- *
- * @author Hillaire Sébastien
+ * A 2-component vector class.
  */
 class Vector2 {
    public:
-    /**
-     *	x coordinate
-     */
-    float x;
-    /**
-     *	y coordinate
-     */
-    float y;
+    float x = 0.0f;
+    float y = 0.0f;
 
-    /**
-     *	constuctor.
-     */
-    inline Vector2(void) { x = y = 0.0f; }
+    constexpr Vector2() noexcept : x(0.0f), y(0.0f) {}
+    constexpr Vector2(const float x, const float y) noexcept : x(x), y(y) {}
 
-    /**
-     *	constructor with paramters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     */
-    inline Vector2(const float x, const float y) {
-        this->x = x;
-        this->y = y;
+    constexpr void set(const float newX, const float newY) noexcept {
+        x = newX;
+        y = newY;
     }
 
-    /**
-     *	use to set parameters.
-     *
-     * @param x : x coordinate
-     * @param y : y coordinate
-     */
-    inline void set(const float x, const float y) {
-        this->x = x;
-        this->y = y;
+    constexpr void zero() noexcept {
+        x = 0.0f;
+        y = 0.0f;
     }
 
-    /**
-     *	set the null vector
-     */
-    inline void zero(void) { x = y = 0.0f; }
+    constexpr float operator[](int i) const noexcept { return (i == 0) ? x : y; }
+    constexpr float& operator[](int i) noexcept { return (i == 0) ? x : y; }
 
-    inline float operator[](int i) const { return (i == 0) ? x : y; }
-    inline float& operator[](int i) { return (i == 0) ? x : y; }
+    constexpr Vector2 operator-() const noexcept { return Vector2(-x, -y); }
 
-    inline Vector2 operator-() const { return Vector2(-x, -y); }
+    constexpr Vector2 operator+(const Vector2& v) const noexcept { return Vector2(x + v.x, y + v.y); }
+    constexpr Vector2 operator-(const Vector2& v) const noexcept { return Vector2(x - v.x, y - v.y); }
+    constexpr Vector2 operator*(const Vector2& v) const noexcept { return Vector2(x * v.x, y * v.y); }
+    constexpr Vector2 operator/(const Vector2& v) const noexcept { return Vector2(x / v.x, y / v.y); }
 
-    inline Vector2 operator+(const Vector2& v) const { return Vector2(x + v.x, y + v.y); }
-    inline Vector2 operator-(const Vector2& v) const { return Vector2(x - v.x, y - v.y); }
-    inline Vector2 operator*(const Vector2& v) const { return Vector2(x * v.x, y * v.y); }
-    inline Vector2 operator/(const Vector2& v) const { return Vector2(x / v.x, y / v.y); }
+    constexpr Vector2 operator*(const float v) const noexcept { return Vector2(x * v, y * v); }
+    constexpr Vector2 operator/(const float v) const noexcept {
+        const float inv = 1.0f / v;
+        return Vector2(x * inv, y * inv);
+    }
 
-    inline Vector2 operator*(const float v) const { return Vector2(x * v, y * v); }
-
-    inline Vector2& operator+=(const Vector2& v) {
+    Vector2& operator+=(const Vector2& v) noexcept {
         x += v.x;
         y += v.y;
         return *this;
     }
-    inline Vector2& operator-=(const Vector2& v) {
+    Vector2& operator-=(const Vector2& v) noexcept {
         x -= v.x;
         y -= v.y;
         return *this;
     }
-    inline Vector2& operator*=(const Vector2& v) {
+    Vector2& operator*=(const Vector2& v) noexcept {
         x *= v.x;
         y *= v.y;
         return *this;
     }
-    inline Vector2& operator/=(const Vector2& v) {
+    Vector2& operator/=(const Vector2& v) noexcept {
         x /= v.x;
         y /= v.y;
         return *this;
     }
 
-    inline Vector2& operator+=(const float v) {
+    Vector2& operator+=(const float v) noexcept {
         x += v;
         y += v;
         return *this;
     }
-    inline Vector2& operator-=(const float v) {
+    Vector2& operator-=(const float v) noexcept {
         x -= v;
         y -= v;
         return *this;
     }
-    inline Vector2& operator*=(const float v) {
+    Vector2& operator*=(const float v) noexcept {
         x *= v;
         y *= v;
         return *this;
     }
-    inline Vector2& operator/=(const float v) {
-        float inv = 1.0f / v;
+    Vector2& operator/=(const float v) noexcept {
+        const float inv = 1.0f / v;
         x *= inv;
         y *= inv;
         return *this;
     }
 
-    inline const float* toFloatPtr(void) const { return &x; }
-    inline float* toFloatPtr(void) { return &x; }
+    const float* toFloatPtr() const noexcept { return &x; }
+    float* toFloatPtr() noexcept { return &x; }
+    const float* data() const noexcept { return &x; }
+    float* data() noexcept { return &x; }
 
-    inline bool operator==(const Vector2& v) const { return equals(v); }
-    inline bool operator!=(const Vector2& v) const {
-        if (x != v.x || y != v.y) return false;
-        return true;
+    constexpr bool operator==(const Vector2& v) const noexcept { return (x == v.x) && (y == v.y); }
+    constexpr bool operator!=(const Vector2& v) const noexcept { return (x != v.x) || (y != v.y); }
+    constexpr bool equals(const Vector2& v) const noexcept { return (x == v.x) && (y == v.y); }
+
+    void setPositiveValue() noexcept {
+        x = std::abs(x);
+        y = std::abs(y);
     }
 
-    /**
-     *	Comparison fonction
-     *
-     * @param v : the vector to compare with this this
-     *
-     * @return true if both vectors are equal, els false.
-     */
-    inline bool equals(const Vector2& v) const { return ((x == v.x) && (y == v.y)); }
+    float length() const noexcept { return std::sqrt(x * x + y * y); }
+    constexpr float lengthSquared() const noexcept { return (x * x + y * y); }
 
-    /**
-     *	Set all vector component to its aboslute value
-     */
-    inline void setPositiveValue() {
-        x = ABS(x);
-        y = ABS(y);
+    void normalize() noexcept {
+        const float len = length();
+        if (len > 0.0f) {
+            const float invLen = 1.0f / len;
+            x *= invLen;
+            y *= invLen;
+        }
     }
 
-    /**
-     *	return the length of the vector
-     *
-     * @return the length
-     */
-    inline float length(void) const { return sqrtf(x * x + y * y); }
-    /**
-     *	return the squared length of the vector
-     *
-     * @return the squared length
-     */
-    inline float lengthSquared(void) const { return (x * x + y * y); }
-    /**
-     *	normalize this vector
-     */
-    inline void normalize(void) {
-        float invLen = 1.0f / this->length();
-        x *= invLen;
-        y *= invLen;
-    }
+    constexpr float dot(const Vector2& v) const noexcept { return (x * v.x + y * v.y); }
 
-    /**
-     *	compute a dot product
-     *
-     * @param v : the other vector used to compute the dot product
-     *
-     * @return the dot product result
-     */
-    inline float dot(const Vector2& v) const { return (x * v.x + y * v.y); }
-
-    /**
-     *	Linear interpolation. The result is stored in this vector.
-     *
-     * @param v1 : start vector
-     * @param v2 : end vector
-     * @param l : interpolation coefficient
-     */
-    inline void lerp(const Vector2& v1, const Vector2& v2, const float l) {
+    constexpr void lerp(const Vector2& v1, const Vector2& v2, const float l) noexcept {
         if (l <= 0.0f) {
-            (*this) = v1;
+            *this = v1;
         } else if (l >= 1.0f) {
-            (*this) = v2;
+            *this = v2;
         } else {
-            (*this) = v1 + (v2 - v1) * l;
+            *this = v1 + (v2 - v1) * l;
         }
     }
 
-    /**
-     *	Get the non oriented angle between this vector and X axis.
-     *
-     * @return the angle in degree
-     */
-    inline float getAngleWithX() {
-        float len = this->length();
-        if (len == 0.0f) {
-            return 0.0f;
-        }
-        if (y < 0.0f) {
-            return -acosf(x / len) * (180.0f / PI);
-        } else {
-            return acosf(x / len) * (180.0f / PI);
-        }
+    float getAngleWithX() const noexcept {
+        const float len = length();
+        if (len == 0.0f) return 0.0f;
+        const float angle = std::acos(x / len) * MATH_RAD2DEG;
+        return (y < 0.0f) ? -angle : angle;
     }
 
-    /**
-     *	Get the non oriented angle between this vector and an other vector.
-     *
-     * @pre : v is normalized
-     * @pre : this is normalized
-     * @return the angle in degree
-     */
-    inline float getAngle(const Vector2& v) {
-        float dotProd = this->dot(v);
-        if (y < 0.0f) {
-            return -acosf(dotProd) * (180.0f / PI);
-        } else {
-            return acosf(dotProd) * (180.0f / PI);
-        }
+    float getAngle(const Vector2& v) const noexcept {
+        const float dotProd = dot(v);
+        const float angle = std::acos(dotProd) * MATH_RAD2DEG;
+        return (y < 0.0f) ? -angle : angle;
     }
 };
 
@@ -231,4 +154,4 @@ extern const Vector2 vec2_origin;
 extern const Vector2 vec2_Xaxis;
 extern const Vector2 vec2_Yaxis;
 
-#endif
+#endif  // VECTOR2_H
