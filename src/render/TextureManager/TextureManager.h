@@ -17,8 +17,6 @@
 
 #include "render/TextureManager/Texture.h"
 #include "render/TextureManager/Texture2D.h"
-#include "render/TextureManager/Texture3DEXT.h"
-#include "render/TextureManager/TextureCubeMapARB.h"
 #include "stdlib.h"
 
 /**
@@ -220,85 +218,6 @@ class TextureManager {
      * @return true if all works well (else false). If the name already exist, texture is not
      * registred.
      */
-    bool addTextureCubeMapARB(const std::string& name, const std::string& xn, const std::string& xp,
-                              const std::string& yn, const std::string& yp, const std::string& zn,
-                              const std::string& zp, GLint magFilter = GL_LINEAR,
-                              GLint minFilter = GL_LINEAR_MIPMAP_LINEAR, GLint sWrap = GL_CLAMP_TO_EDGE,
-                              GLint tWrap = GL_CLAMP_TO_EDGE, unsigned int quality = 0, GLint anisotropy = 1,
-                              bool lockedAttrib = false, bool lockedInMem = false);
-
-    /**
-     *	Add a normalization cubemap texture.
-     *
-     * @param name          : texture name
-     * @param size			: resolution of each texture on each face
-     * @param magFilter     : magnification filter
-     * @param minFilter     : minification filter
-     * @param sWrap         : repetition type on S coordinate
-     * @param tWrap         : repetition type on T coordinate
-     * @param anisotropy    : anisotropy level
-     * @param lockedAttrib  : true if attributes are locked
-     * @param lockedInMem   : true if texture is locked in video memory
-     *
-     * @return true if all works well (else false). If the name already exist, texture is not
-     * registred.
-     */
-    bool addNormalisationCubeMapARB(const std::string& name, unsigned int size = 256, GLint magFilter = GL_LINEAR,
-                                    GLint minFilter = GL_LINEAR_MIPMAP_LINEAR, GLint sWrap = GL_CLAMP_TO_EDGE,
-                                    GLint tWrap = GL_CLAMP_TO_EDGE, GLint anisotropy = 1, bool lockedAttrib = false,
-                                    bool lockedInMem = false);
-
-    /////////////////
-    //	Texture 3D //
-    /////////////////
-
-    /**
-     *	Add a spheremap 3D texture
-     *
-     * @param name          : texture name
-     * @param size			: resolution of the 3D texture
-     * @param magFilter     : magnification filter
-     * @param minFilter     : minification filter
-     * @param sWrap         : repetition type on S coordinate
-     * @param tWrap         : repetition type on T coordinate
-     * @param rWrap         : repetition type on R coordinate
-     * @param anisotropy    : anisotropy level
-     * @param lockedAttrib  : true if attributes are locked
-     * @param lockedInMem   : true if texture is locked in video memory
-     *
-     * @return true if all works well (else false). If the name already exist or texture3D extension doesn't exist,
-     * texture is not registred.
-     */
-    bool addTexture3DEXT_sphereMap(const std::string& name, unsigned int size = 128, GLint magFilter = GL_LINEAR,
-                                   GLint minFilter = GL_LINEAR_MIPMAP_LINEAR, GLint sWrap = GL_CLAMP,
-                                   GLint tWrap = GL_CLAMP, GLint rWrap = GL_CLAMP, GLint anisotropy = 1,
-                                   bool lockedAttrib = false, bool lockedInMem = false);
-
-    /**
-     *	Permet d'ajouter une texture 3D EXT dont le contenu est donnée par un tableau en mémoire
-     *
-     * @param name          : texture name
-     * @param pArbitraryTexture3DTexels	: the fonction to call to get the texture texels
-     * @param sSize			: resolution of the 3D texture on S
-     * @param tSize			: resolution of the 3D texture on T
-     * @param rSize			: resolution of the 3D texture on R
-     * @param magFilter     : magnification filter
-     * @param minFilter     : minification filter
-     * @param sWrap         : repetition type on S coordinate
-     * @param tWrap         : repetition type on T coordinate
-     * @param rWrap         : repetition type on R coordinate
-     * @param anisotropy    : anisotropy level
-     * @param lockedAttrib  : true if attributes are locked
-     * @param lockedInMem   : true if texture is locked in video memory
-     *
-     * @return true if all works well (else false). If the name already exist or texture3D extension doesn't exist,
-     * texture is not registred.
-     */
-    bool addTexture3DEXT_arbitraryRGB(const std::string& name, GLfloat* (*pArbitraryTexture3DTexels)(),
-                                      unsigned int sSize = 128, unsigned int tSize = 128, unsigned int rSize = 128,
-                                      GLint magFilter = GL_LINEAR, GLint minFilter = GL_LINEAR_MIPMAP_LINEAR,
-                                      GLint sWrap = GL_CLAMP, GLint tWrap = GL_CLAMP, GLint rWrap = GL_CLAMP,
-                                      GLint anisotropy = 1, bool lockedAttrib = false, bool lockedInMem = false);
 };
 
 #endif

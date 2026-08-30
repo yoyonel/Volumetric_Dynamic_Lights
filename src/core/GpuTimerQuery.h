@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -24,21 +23,14 @@
 #include <glut/glut.h>
 #endif
 
-// #ifdef GL_TIME_ELAPSED_EXT
-
-/*#ifndef GLuint64EXT
-typedef unsigned long GLuint64EXT;
-#endif*/
-
 /**
- *	Implementation of a class encapsulating the OpenGL extension GL_EXT_timer_query
- * For more details, please refer to http://www.opengl.org/registry/specs/EXT/timer_query.txt
+ *	Implementation of a class encapsulating OpenGL timer queries (GL_TIME_ELAPSED).
  */
 class GpuTimerQuery {
    public:
     /**
      *	Default constructor
-     * !!! Only create a GpuTimerQuery object once a OpenGL context exits !!!
+     * !!! Only create a GpuTimerQuery object once a OpenGL context exists !!!
      */
     GpuTimerQuery();
 
@@ -47,45 +39,25 @@ class GpuTimerQuery {
      */
     ~GpuTimerQuery();
 
-    /**
-     *
-     */
     void beginQuery();
-    /**
-     *
-     */
     void endQuery();
 
-    /**
-     *
-     */
     bool isResultAvailable();
     /**
      * @return: rendering time in nanoseconds
      */
-    GLuint64EXT getElapsedTime();
+    GLuint64 getElapsedTime();
     /**
-     *waititme in ms
-     * @return: rendering time in nanoseconds (millisecond=nanosecond/1000000)
+     * @param waitTime : wait time in ms
+     * @return: rendering time in nanoseconds (millisecond = nanosecond / 1000000)
      */
-    GLuint64EXT getElapsedTimeWaiting(unsigned int waitTime = 5);
+    GLuint64 getElapsedTimeWaiting(unsigned int waitTime = 5);
 
    private:
-    /**
-     *	copy constructor forbidden
-     */
     GpuTimerQuery(GpuTimerQuery&);
 
-    /**
-     *
-     */
     GLuint timeQueryObject;
-    /**
-     * The last time request value
-     */
-    GLuint64EXT timeElapsed;
+    GLuint64 timeElapsed;
 };
-
-// #endif //GL_TIME_ELAPSED_EXT
 
 #endif

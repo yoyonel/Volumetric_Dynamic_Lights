@@ -40,6 +40,17 @@ class Matrix4 {
     inline Matrix4(void) { memset(mat, 0, sizeof(float) * 16); }
 
     /**
+     *	constructor from float array
+     */
+    explicit inline Matrix4(const float* m) {
+        if (m != nullptr) {
+            memcpy(mat, m, sizeof(float) * 16);
+        } else {
+            memset(mat, 0, sizeof(float) * 16);
+        }
+    }
+
+    /**
      *	constructor with initialisation
      *
      * @param xx : coordinate 0 of the matrix

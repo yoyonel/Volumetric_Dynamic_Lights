@@ -37,10 +37,10 @@
   - **Réalisation** : Élimination totale de `gl_ModelViewProjectionMatrix` dans tous les vertex shaders (8 shaders post-process projetés directement en NDC $[-1, 1]$, `Shader.vp` avec `uniform mat4 viewProjMat` et `uniform mat4 objectMat`). Suppression de `glMatrixMode`, `glPushMatrix`, `glPopMatrix`, `glLoadMatrixf`, `glOrtho` dans `PipelineRenderer.cpp`, `OGLShapes.cpp`, `Scene.cpp`.
   - **Fichiers** : [`assets/shaders/Shader.vp`](../assets/shaders/Shader.vp), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp), [`src/render/OGLShapes.cpp`](../src/render/OGLShapes.cpp), [`src/scene/Scene.cpp`](../src/scene/Scene.cpp).
 
-- [ ] **Tâche 1.3 : Épuration des tokens et extensions obsolètes (ARB/EXT)**
-  - **Problème** : Noms historiques `glActiveTextureARB`, `GL_RGBA16F_ARB`, `TextureCubeMapARB`.
-  - **Solution** : Remplacer par les symboles standard OpenGL 3.0+ (`glActiveTexture`, `GL_RGBA16F`, `TextureCubeMap`).
-  - **Fichiers cibles** : [`src/render/TextureManager/`](../src/render/TextureManager/), [`src/pipeline/PipelineRenderer.cpp`](../src/pipeline/PipelineRenderer.cpp).
+- [x] **Tâche 1.3 : Épuration des tokens et extensions obsolètes (ARB/EXT)**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Remplacement de 100% des symboles historiques (`GL_FRAMEBUFFER_EXT`, `glCheckFramebufferStatusEXT`, `glCreateShaderObjectARB`, `glCreateProgramObjectARB`, `glLinkProgramARB`, `GL_TIME_ELAPSED_EXT`, etc.) par les API et types standard OpenGL 3.0+ Core (`glBindFramebuffer`, `glCreateShader`, `glCreateProgram`, `glLinkProgram`, `GL_TIME_ELAPSED`, `GLuint64`, etc.).
+  - **Fichiers** : [`src/render/FrameBufferObject.cpp`](../src/render/FrameBufferObject.cpp), [`src/render/CubeBufferObject.cpp`](../src/render/CubeBufferObject.cpp), [`src/render/ShaderManager/`](../src/render/ShaderManager/), [`src/core/GpuTimerQuery.cpp`](../src/core/GpuTimerQuery.cpp).
 
 ---
 
@@ -75,9 +75,10 @@
     - Harmoniser toute la documentation et commentaires internes en anglais technique standard.
   - **Fichiers cibles** : [`src/math/Vector3.h`](../src/math/Vector3.h), [`src/math/Matrix4.h`](../src/math/Matrix4.h), [`src/math/Quaternion.h`](../src/math/Quaternion.h).
 
-- [ ] **Tâche 3.3 : Élimination du code mort historique**
-  - **Objectif** : Supprimer les classes non exploitées (ex: `Texture3DEXT` si remplacé par texture 3D native, code BMP legacy redondant).
-  - **Fichiers cibles** : [`src/render/TextureManager/`](../src/render/TextureManager/).
+- [x] **Tâche 3.3 : Élimination du code mort historique**
+  - **État** : ✅ **Complété le 30 Août 2026**
+  - **Réalisation** : Suppression définitive des fichiers et méthodes historiques morts : `Texture3DEXT.h/.cpp`, `TextureCubeMapARB.h/.cpp`, `TextureProjection.h/.cpp`, `TextureProjectionOrtho.h/.cpp`.
+  - **Fichiers** : [`src/render/TextureManager/`](../src/render/TextureManager/), [`src/render/`](../src/render/).
 
 ---
 

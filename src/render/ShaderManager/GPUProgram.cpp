@@ -14,8 +14,9 @@
 
 #include <iostream>
 
-GPUProgram::GPUProgram() : vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
-    this->id = glCreateProgramObjectARB();
+GPUProgram::GPUProgram()
+    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
+    this->id = glCreateProgram();
 }
 
 GPUProgram::~GPUProgram() {
@@ -23,7 +24,7 @@ GPUProgram::~GPUProgram() {
 }
 
 GPUProgram::GPUProgram(GPUProgram&)
-    : vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
+    : id(0), vertexShader(GPU_VERTEX_SHADER), fragmentShader(GPU_FRAGMENT_SHADER), geometryShader(NULL) {
     // not used
 }
 
@@ -36,14 +37,14 @@ bool GPUProgram::load(const char* vertexProgram, const char* fragmentProgram, co
     // load vertex shader
     this->vertexShader.compile(vertexProgram);
     if (vertexShader.getCompileStatus())
-        glAttachObjectARB(this->id, vertexShader.getID());
+        glAttachShader(this->id, vertexShader.getID());
     else
         return false;
 
     // load fragment program
     this->fragmentShader.compile(fragmentProgram);
     if (fragmentShader.getCompileStatus())
-        glAttachObjectARB(this->id, fragmentShader.getID());
+        glAttachShader(this->id, fragmentShader.getID());
     else
         return false;
 
@@ -52,17 +53,17 @@ bool GPUProgram::load(const char* vertexProgram, const char* fragmentProgram, co
     }
 
     // linking
-    glLinkProgramARB(this->id);
+    glLinkProgram(this->id);
 
     GLint linkStatus;
-    glGetObjectParameterivARB(this->id, GL_OBJECT_LINK_STATUS_ARB, &linkStatus);
+    glGetProgramiv(this->id, GL_LINK_STATUS, &linkStatus);
     if (linkStatus == GL_FALSE) {
-        int maxLength;
-        glGetObjectParameterivARB(this->id, GL_OBJECT_INFO_LOG_LENGTH_ARB, &maxLength);
+        int maxLength = 0;
+        glGetProgramiv(this->id, GL_INFO_LOG_LENGTH, &maxLength);
 
-        GLcharARB* pInfoLog = new GLcharARB[maxLength];
-        int length;
-        glGetInfoLogARB(this->id, maxLength, &length, pInfoLog);
+        char* pInfoLog = new char[maxLength];
+        int length = 0;
+        glGetProgramInfoLog(this->id, maxLength, &length, pInfoLog);
         std::cout << "Error, GPU program using '" << vertexProgram << "' and '" << fragmentProgram
                   << "', link failed : " << std::endl
                   << pInfoLog << std::endl;
@@ -78,37 +79,35 @@ void GPUProgram::unload() {
     fragmentShader.unload();
     if (geometryShader != NULL) {
         geometryShader->unload();
-        glDetachObjectARB(this->id, geometryShader->getID());
+        glDetachShader(this->id, geometryShader->getID());
     }
-    glDetachObjectARB(this->id, vertexShader.getID());
-    glDetachObjectARB(this->id, fragmentShader.getID());
-    glDeleteObjectARB(this->id);
+    glDetachShader(this->id, vertexShader.getID());
+    glDetachShader(this->id, fragmentShader.getID());
+    if (this->id != 0) {
+        glDeleteProgram(this->id);
+        this->id = 0;
+    }
 }
 
 void GPUProgram::bindGPUProgram() const {
-    glUseProgramObjectARB(this->id);
+    glUseProgram(this->id);
 }
 
 void GPUProgram::unbindGPUProgram() {
-    glUseProgramObjectARB(0);
+    glUseProgram(0);
 }
 
 GLuint GPUProgram::getUniformLocation(const char* uniformName) const {
-    GLuint ret;
-    glUseProgramObjectARB(this->id);
-    ret = glGetUniformLocationARB(this->id, uniformName);
-    glUseProgramObjectARB(0);
-    return ret;
+    glUseProgram(this->id);
+    GLint ret = glGetUniformLocation(this->id, uniformName);
+    glUseProgram(0);
+    return ret >= 0 ? static_cast<GLuint>(ret) : 0;
 }
 
-GLuint GPUProgram::getAttributeLocation(char* attributeName) const {
-    GLuint ret;
-    glUseProgramObjectARB(this->id);
-    ret = glGetAttribLocationARB(static_cast<GLhandleARB>(this->id), static_cast<const GLchar*>(attributeName));
-    glUseProgramObjectARB(0);
-    return ret;
+void GPUProgram::setTextureToUniform(GLuint uniformLocation, GLuint textureUnit) {
+    glUniform1i(static_cast<GLint>(uniformLocation), static_cast<GLint>(textureUnit));
 }
 
-void GPUProgram::setTextureToUniform(GLuint uniformLocation, int textureUnitNumber) {
-    glUniform1iARB(uniformLocation, textureUnitNumber);
+GLuint GPUProgram::getID() const {
+    return this->id;
 }

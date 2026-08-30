@@ -19,41 +19,32 @@ bool CheckFramebufferStatus(const GLuint fbo) {
     GLenum status;
     bool ret = false;
 
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 
-    status = (GLenum)glCheckFramebufferStatusEXT(GL_FRAMEBUFFER_EXT);
+    status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     switch (status) {
-        case GL_FRAMEBUFFER_COMPLETE_EXT:
+        case GL_FRAMEBUFFER_COMPLETE:
             printf("Frame Buffer Created");
             ret = true;
             break;
-        case GL_FRAMEBUFFER_UNSUPPORTED_EXT:
+        case GL_FRAMEBUFFER_UNSUPPORTED:
             printf("Unsupported framebuffer format");
             break;
-        case GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT_EXT:
+        case GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT:
             printf("Framebuffer incomplete, missing attachment");
             break;
-        // case GL_FRAMEBUFFER_INCOMPLETE_DUPLICATE_ATTACHMENT_EXT:
-        //     printf("Framebuffer incomplete, duplicate attachment",LOG_DEVELOPER);
-        //    break;
-        case GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS_EXT:
-            printf("Framebuffer incomplete, attached images must have same dimensions");
-            break;
-        case GL_FRAMEBUFFER_INCOMPLETE_FORMATS_EXT:
-            printf("Framebuffer incomplete, attached images must have same format");
-            break;
-        case GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER_EXT:
+        case GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER:
             printf("Framebuffer incomplete, missing draw buffer");
             break;
-        case GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER_EXT:
+        case GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER:
             printf("Framebuffer incomplete, missing read buffer");
             break;
         default:
-            printf("Framebuffer incomplete, UNKNOW ERROR");
+            printf("Framebuffer incomplete, UNKNOWN ERROR");
             assert(0);
     }
 
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     return ret;
 }
@@ -113,39 +104,38 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, depthBufferTWRAP);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, depthBufferTWRAP);
                 if (depthTextureCompareToR)
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE_ARB, GL_COMPARE_R_TO_TEXTURE_ARB);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24_ARB, width, height, 0, GL_DEPTH_COMPONENT,
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT,
                              GL_UNSIGNED_INT, NULL);
 
                 if (this->depthMinificationFiltering == GL_NEAREST_MIPMAP_NEAREST ||
                     this->depthMinificationFiltering == GL_LINEAR_MIPMAP_NEAREST ||
                     this->depthMinificationFiltering == GL_NEAREST_MIPMAP_LINEAR ||
                     this->depthMinificationFiltering == GL_LINEAR_MIPMAP_LINEAR) {
-                    glGenerateMipmapEXT(GL_TEXTURE_2D);
+                    glGenerateMipmap(GL_TEXTURE_2D);
                 }
                 break;
 
             case FBO_DepthBufferType_RENDERTARGET:
             default:
-                glGenRenderbuffersEXT(1, &this->depthID);
-                glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, this->depthID);
-                glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_DEPTH_COMPONENT24_ARB, width, height);
+                glGenRenderbuffers(1, &this->depthID);
+                glBindRenderbuffer(GL_RENDERBUFFER, this->depthID);
+                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
                 break;
         }
     }
 
     /////////////////ATTACHEMENT/////////////////
-    glGenFramebuffersEXT(1, &this->fbo);
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, this->fbo);
+    glGenFramebuffers(1, &this->fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
 
     // color render buffer attachement
     if (nbColorBuffer > 0) {
         for (int i = 0; i < this->nbColorAttachement; i++) {
-            glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT + i, GL_TEXTURE_2D,
-                                      this->colorTextures[i], 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, this->colorTextures[i], 0);
         }
-        glReadBuffer(GL_COLOR_ATTACHMENT0_EXT);
-        glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
     } else {
         glReadBuffer(GL_NONE);
         glDrawBuffer(GL_NONE);
@@ -155,25 +145,24 @@ FrameBufferObject::FrameBufferObject(unsigned int width, unsigned int height, un
     if (this->depthType != FBO_DepthBufferType_NONE) {
         switch (this->depthType) {
             case FBO_DepthBufferType_TEXTURE:
-                glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_TEXTURE_2D, this->depthID, 0);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, this->depthID, 0);
                 break;
 
             case FBO_DepthBufferType_RENDERTARGET:
             default:
-                glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT,
-                                             this->depthID);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, this->depthID);
                 break;
         }
     }
 
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     CheckFramebufferStatus(this->fbo);
 }
 
 FrameBufferObject::~FrameBufferObject() {
     if (this->fbo) {
-        glDeleteFramebuffersEXT(1, &this->fbo);
+        glDeleteFramebuffers(1, &this->fbo);
         this->fbo = 0;
     }
     if (this->nbColorAttachement > 0) {
@@ -191,7 +180,7 @@ FrameBufferObject::~FrameBufferObject() {
         glDeleteTextures(1, &this->depthID);
         this->depthID = 0;
     } else if (this->depthType == FBO_DepthBufferType_RENDERTARGET && this->depthID) {
-        glDeleteRenderbuffersEXT(1, &this->depthID);
+        glDeleteRenderbuffers(1, &this->depthID);
         this->depthID = 0;
     }
 }
@@ -200,12 +189,12 @@ FrameBufferObject::~FrameBufferObject() {
 
 const GLint FrameBufferObject::getMaxColorAttachments() {
     GLint maxAttach = 0;
-    glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS_EXT, &maxAttach);
+    glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &maxAttach);
     return maxAttach;
 }
 const GLint FrameBufferObject::getMaxBufferSize() {
     GLint maxSize = 0;
-    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE_EXT, &maxSize);
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxSize);
     return maxSize;
 }
 
@@ -217,11 +206,11 @@ GLuint FrameBufferObject::getColorTexture(unsigned int index) const {
 }
 
 void FrameBufferObject::enableRenderToColorAndDepth(const unsigned int colorBufferNum) const {
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, this->fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
 
     if (this->nbColorAttachement > 0) {
-        unsigned int colorBuffer = GL_COLOR_ATTACHMENT0_EXT + colorBufferNum;
-        if ((int)colorBufferNum > this->nbColorAttachement) colorBuffer = GL_COLOR_ATTACHMENT0_EXT;
+        unsigned int colorBuffer = GL_COLOR_ATTACHMENT0 + colorBufferNum;
+        if ((int)colorBufferNum > this->nbColorAttachement) colorBuffer = GL_COLOR_ATTACHMENT0;
         glDrawBuffer(colorBuffer);
     } else {
         glDrawBuffer(GL_NONE);  // for example, in the case of rendering in a depth buffer
@@ -229,7 +218,7 @@ void FrameBufferObject::enableRenderToColorAndDepth(const unsigned int colorBuff
 }
 
 void FrameBufferObject::enableRenderToColorAndDepth_MRT(const GLuint numBuffers, const GLenum* drawbuffers) const {
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, this->fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
 
     // HERE, THERE SHOULD HAVE A TEST OF THE DRAW BUFFERS ID AND NUMBER
     /*for(GLuint i=0; i<numBuffers; i++)
@@ -239,7 +228,7 @@ void FrameBufferObject::enableRenderToColorAndDepth_MRT(const GLuint numBuffers,
 }
 
 void FrameBufferObject::disableRenderToColorDepth() {
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDrawBuffer(GL_BACK);
     glReadBuffer(GL_BACK);
 }
@@ -274,7 +263,7 @@ void FrameBufferObject::generateColorBufferMipMap(const unsigned int colorBuffer
             return;  // don't allow to generate mipmap chain for texture that don't support it at the creation
 
         glBindTexture(GL_TEXTURE_2D, this->colorTextures[colorBufferNum]);
-        glGenerateMipmapEXT(GL_TEXTURE_2D);
+        glGenerateMipmap(GL_TEXTURE_2D);
     }
 }
 
@@ -284,7 +273,7 @@ void FrameBufferObject::generateDepthBufferMipMap() const {
             return;  // don't allow to generate mipmap chain for texture that don't support it at the creation
 
         glBindTexture(GL_TEXTURE_2D, this->depthID);
-        glGenerateMipmapEXT(GL_TEXTURE_2D);
+        glGenerateMipmap(GL_TEXTURE_2D);
     }
 }
 

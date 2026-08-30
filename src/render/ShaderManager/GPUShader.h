@@ -1,6 +1,5 @@
-
 /**********************************************************************\
-* AUTHOR : HILLAIRE S�bastien
+* AUTHOR : HILLAIRE Sébastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -16,48 +15,42 @@
 
 #ifdef __linux__
 #include <GL/glew.h>
+
 #include <GL/glut.h>
 #else
 #include <glew/glew.h>
+
 #include <glut/glut.h>
 #endif
 
-/*#define GL_GEOMETRY_SHADER_ARB 0x8DD9
-#define GL_GEOMETRY_VERTICES_OUT_ARB 0x8DDA
-#define GL_GEOMETRY_INPUT_TYPE_ARB 0x8DDB
-#define GL_GEOMETRY_OUTPUT_TYPE_ARB 0x8DDC
-#define GL_MAX_GEOMETRY_OUTPUT_VERTICES_ARB 0x8DE0*/
-// must be the last inclusion
-
 // Shader type
 enum ShaderType {
-    GPU_VERTEX_SHADER = GL_VERTEX_SHADER_ARB,
-    GPU_FRAGMENT_SHADER = GL_FRAGMENT_SHADER_ARB,
-    GPU_GEOMETRY_SHADER = 0xDEAD  // GL_GEOMETRY_SHADER_ARB
+    GPU_VERTEX_SHADER = GL_VERTEX_SHADER,
+    GPU_FRAGMENT_SHADER = GL_FRAGMENT_SHADER,
+    GPU_GEOMETRY_SHADER = GL_GEOMETRY_SHADER
 };
 
 /**
  * This class represent a vertex or fragment shader.
  *
- * @author Hillaire S�bastien
+ * @author Hillaire Sébastien
  */
 class GPUShader {
    private:
     /**
-     *	Copy constructor forbiden
+     *	Copy constructor forbidden
      */
     GPUShader(GPUShader&);
 
     /**
      *	The shader id
      */
-    GLhandleARB id;
+    GLuint id;
     /**
-     *	Te shader type
+     *	The shader type
      */
     ShaderType shaderType;
 
-   protected:
    public:
     /**
      *	Constructor
@@ -84,13 +77,13 @@ class GPUShader {
     /**
      *	Give this shader id.
      *
-     * @return ths id
+     * @return the id
      */
-    GLhandleARB getID();
+    GLuint getID();
     /**
      *	Return the compile status
      *
-     * @return true if the shader is compiled, false if an error occured during compilation
+     * @return true if the shader is compiled, false if an error occurred during compilation
      */
     bool getCompileStatus();
     /**

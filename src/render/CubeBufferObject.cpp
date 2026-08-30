@@ -34,44 +34,44 @@ CubeBufferObject::CubeBufferObject(unsigned int fWidth, unsigned int fHeight, bo
         new FrameBufferObject(this->fboWidth, this->fboHeight, hasRGB ? 1 : 0, &iFormat, &glRepeat, &glRepeat,
                               &glLinear, &glLinear, FBO_DepthBufferType_TEXTURE);
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X_ARB][0] = 0;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X_ARB][1] = this->virtualfaceWidth;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X_ARB][2] = this->virtualfaceHeight;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X_ARB][3] = this->virtualfaceHeight * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X][0] = 0;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X][1] = this->virtualfaceWidth;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X][2] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_X][3] = this->virtualfaceHeight * 2;
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y_ARB][0] = this->virtualfaceWidth;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y_ARB][1] = this->virtualfaceWidth * 2;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y_ARB][2] = this->virtualfaceHeight;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y_ARB][3] = this->virtualfaceHeight * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y][0] = this->virtualfaceWidth;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y][1] = this->virtualfaceWidth * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y][2] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Y][3] = this->virtualfaceHeight * 2;
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z_ARB][0] = this->virtualfaceWidth * 2;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z_ARB][1] = this->virtualfaceWidth * 3;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z_ARB][2] = this->virtualfaceHeight;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z_ARB][3] = this->virtualfaceHeight * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z][0] = this->virtualfaceWidth * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z][1] = this->virtualfaceWidth * 3;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z][2] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_POSITIVE_Z][3] = this->virtualfaceHeight * 2;
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X_ARB][0] = 0;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X_ARB][1] = this->virtualfaceWidth;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X_ARB][2] = 0;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X_ARB][3] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X][0] = 0;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X][1] = this->virtualfaceWidth;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X][2] = 0;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_X][3] = this->virtualfaceHeight;
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y_ARB][0] = this->virtualfaceWidth;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y_ARB][1] = this->virtualfaceWidth * 2;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y_ARB][2] = 0;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y_ARB][3] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y][0] = this->virtualfaceWidth;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y][1] = this->virtualfaceWidth * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y][2] = 0;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Y][3] = this->virtualfaceHeight;
 
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z_ARB][0] = this->virtualfaceWidth * 2;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z_ARB][1] = this->virtualfaceWidth * 3;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z_ARB][2] = 0;
-    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z_ARB][3] = this->virtualfaceHeight;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z][0] = this->virtualfaceWidth * 2;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z][1] = this->virtualfaceWidth * 3;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z][2] = 0;
+    this->virtualCubeMapFaceBounds[CBO_FRUSTUM_NEGATIVE_Z][3] = this->virtualfaceHeight;
 
     // Generation of the indirection cubemap
-    glEnable(GL_TEXTURE_CUBE_MAP_ARB);
+    glEnable(GL_TEXTURE_CUBE_MAP);
     glGenTextures(1, &this->cubeMapID);
-    glBindTexture(GL_TEXTURE_CUBE_MAP_ARB, this->cubeMapID);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, this->cubeMapID);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 
     const unsigned int cmfacesize = 256;
     float resS, resT;
@@ -83,34 +83,34 @@ CubeBufferObject::CubeBufferObject(unsigned int fWidth, unsigned int fHeight, bo
                 float ratioT = (float)y / (float)cmfacesize;
 
                 switch (i) {
-                    case CBO_FRUSTUM_POSITIVE_X_ARB:
+                    case CBO_FRUSTUM_POSITIVE_X:
                         resS = (float)(1 + ratioS * this->virtualfaceNoBorderWidth) / (float)(this->fboWidth);
                         resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
                                (float)(this->fboHeight);
                         break;
-                    case CBO_FRUSTUM_POSITIVE_Y_ARB:
+                    case CBO_FRUSTUM_POSITIVE_Y:
                         resS = (float)(3 + this->virtualfaceNoBorderWidth + ratioS * this->virtualfaceNoBorderWidth) /
                                (float)(this->fboWidth);
                         resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
                                (float)(this->fboHeight);
                         break;
-                    case CBO_FRUSTUM_POSITIVE_Z_ARB:
+                    case CBO_FRUSTUM_POSITIVE_Z:
                         resS =
                             (float)(5 + this->virtualfaceNoBorderWidth * 2 + ratioS * this->virtualfaceNoBorderWidth) /
                             (float)(this->fboWidth);
                         resT = (float)(3 + this->virtualfaceNoBorderHeight + ratioT * this->virtualfaceNoBorderHeight) /
                                (float)(this->fboHeight);
                         break;
-                    case CBO_FRUSTUM_NEGATIVE_X_ARB:
+                    case CBO_FRUSTUM_NEGATIVE_X:
                         resS = (float)(1 + ratioS * this->virtualfaceNoBorderWidth) / (float)(this->fboWidth);
                         resT = (float)(1 + ratioT * this->virtualfaceNoBorderHeight) / (float)(this->fboHeight);
                         break;
-                    case CBO_FRUSTUM_NEGATIVE_Y_ARB:
+                    case CBO_FRUSTUM_NEGATIVE_Y:
                         resS = (float)(3 + this->virtualfaceNoBorderWidth + ratioS * this->virtualfaceNoBorderWidth) /
                                (float)(this->fboWidth);
                         resT = (float)(1 + ratioT * this->virtualfaceNoBorderHeight) / (float)(this->fboHeight);
                         break;
-                    case CBO_FRUSTUM_NEGATIVE_Z_ARB:
+                    case CBO_FRUSTUM_NEGATIVE_Z:
                         resS =
                             (float)(5 + this->virtualfaceNoBorderWidth * 2 + ratioS * this->virtualfaceNoBorderWidth) /
                             (float)(this->fboWidth);
@@ -127,10 +127,10 @@ CubeBufferObject::CubeBufferObject(unsigned int fWidth, unsigned int fHeight, bo
             }
         }
 
-        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB + i, 0, GL_LUMINANCE_ALPHA16F_ARB, cmfacesize, cmfacesize, 0,
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_LUMINANCE_ALPHA16F_ARB, cmfacesize, cmfacesize, 0,
                      GL_LUMINANCE_ALPHA, GL_FLOAT, face);
     }
-    glDisable(GL_TEXTURE_CUBE_MAP_ARB);
+    glDisable(GL_TEXTURE_CUBE_MAP);
 
     // Now we initialize frustums
     this->centerPosition.set(0.0, 0.0, 0.0);
@@ -165,58 +165,58 @@ void CubeBufferObject::updateFrustums() {
     glPushMatrix();
     glLoadIdentity();
 
-    // GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB
+    // GL_TEXTURE_CUBE_MAP_POSITIVE_X
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x + 1.0, this->centerPosition.y + 0.0,
               this->centerPosition.z + 0.0,  // look at position
               0.0, -1.0, 0.0);               // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_POSITIVE_X_ARB].update();
+    this->frustums[CBO_FRUSTUM_POSITIVE_X].update();
     glPopMatrix();
 
-    // GL_TEXTURE_CUBE_MAP_NEGATIVE_X_ARB
+    // GL_TEXTURE_CUBE_MAP_NEGATIVE_X
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x - 1.0, this->centerPosition.y + 0.0,
               this->centerPosition.z + 0.0,  // look at position
               0.0, -1.0, 0.0);               // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_NEGATIVE_X_ARB].update();
+    this->frustums[CBO_FRUSTUM_NEGATIVE_X].update();
     glPopMatrix();
 
-    // GL_TEXTURE_CUBE_MAP_POSITIVE_Y_ARB
+    // GL_TEXTURE_CUBE_MAP_POSITIVE_Y
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x + 0.0, this->centerPosition.y + 1.0,
               this->centerPosition.z + 0.0,  // look at position
               0.0, 0.0, 1.0);                // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_POSITIVE_Y_ARB].update();
+    this->frustums[CBO_FRUSTUM_POSITIVE_Y].update();
     glPopMatrix();
 
-    // GL_TEXTURE_CUBE_MAP_NEGATIVE_Y_ARB
+    // GL_TEXTURE_CUBE_MAP_NEGATIVE_Y
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x + 0.0, this->centerPosition.y - 1.0,
               this->centerPosition.z + 0.0,  // look at position
               0.0, 0.0, -1.0);               // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_NEGATIVE_Y_ARB].update();
+    this->frustums[CBO_FRUSTUM_NEGATIVE_Y].update();
     glPopMatrix();
 
-    // GL_TEXTURE_CUBE_MAP_POSITIVE_Z_ARB
+    // GL_TEXTURE_CUBE_MAP_POSITIVE_Z
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x + 0.0, this->centerPosition.y + 0.0,
               this->centerPosition.z + 1.0,  // look at position
               0.0, -1.0, 0.0);               // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_POSITIVE_Z_ARB].update();
+    this->frustums[CBO_FRUSTUM_POSITIVE_Z].update();
     glPopMatrix();
 
-    // GL_TEXTURE_CUBE_MAP_NEGATIVE_Z_ARB
+    // GL_TEXTURE_CUBE_MAP_NEGATIVE_Z
     glPushMatrix();
     gluLookAt(this->centerPosition.x, this->centerPosition.y, this->centerPosition.z,  // eye position
               this->centerPosition.x + 0.0, this->centerPosition.y + 0.0,
               this->centerPosition.z - 1.0,  // look at position
               0.0, -1.0, 0.0);               // up direction (t coordinate)
-    this->frustums[CBO_FRUSTUM_NEGATIVE_Z_ARB].update();
+    this->frustums[CBO_FRUSTUM_NEGATIVE_Z].update();
     glPopMatrix();
 
     glMatrixMode(GL_PROJECTION);
@@ -275,7 +275,7 @@ void CubeBufferObject::disableRenderToColorDepth() const {
 }
 
 void CubeBufferObject::bindIndirectionCubeMap() {
-    glBindTexture(GL_TEXTURE_CUBE_MAP_ARB, this->cubeMapID);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, this->cubeMapID);
 }
 
 void CubeBufferObject::bindVirtualDepthMap() {

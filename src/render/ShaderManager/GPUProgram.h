@@ -1,6 +1,5 @@
-
 /**********************************************************************\
-* AUTHOR : HILLAIRE S�bastien
+* AUTHOR : HILLAIRE Sébastien
 *
 * MAIL   : hillaire_sebastien@yahoo.fr
 * SITE   : sebastien.hillaire.free.fr
@@ -17,19 +16,18 @@
 #include "render/ShaderManager/GPUShader.h"
 #include "stdlib.h"
 
-// must be the last inclusion
 /**
- *	This class represent a gpu pogram made of a vertex and a fragment shader.
+ *	This class represent a gpu program made of a vertex and a fragment shader.
  *	To better use this class, use the GPUProgramManager.
  *
- * @author Hillaire S�bastien
+ * @author Hillaire Sébastien
  */
 class GPUProgram {
    private:
     /**
      *	the GPU program id
      */
-    GLhandleARB id;
+    GLuint id;
 
     /**
      *	the vertex shader
@@ -45,17 +43,15 @@ class GPUProgram {
     GPUShader* geometryShader;
 
     /**
-     *	copy constructeur not allowed
+     *	copy constructor not allowed
      */
     GPUProgram(GPUProgram&);
 
-   protected:
    public:
     /**
      *	Constructor
      *
      * @pre OpenGL context exist and OpenGL extensions has been loaded by GLEW.
-     * this pre-condition must be full-filled for all this class methods.
      */
     GPUProgram();
     /**
@@ -64,51 +60,53 @@ class GPUProgram {
     ~GPUProgram();
 
     /**
-     *	Load  gpu program (vertex and fragment shader) in memory
+     *	load a GPU program using shader sources.
      *
-     * @param vertexProgram : the vertex shader string
-     * @param fragmentProgram : the fragment shader string
+     * @param vertexProgram : the vertex shader source
+     * @param fragmentProgram : the fragment shader source
+     * @param geometryProgram : the geometry shader source
+     * @param GS_inputPrimitiveType : geometry shader input primitive type
+     * @param GS_outputPrimitiveType : geometry shader output primitive type
+     * @param GS_maxVerticesOut : geometry shader max vertices out
      *
-     * @return false if one of the shader don't compile or linking
+     * @return true if compilation and link succeed.
      */
     bool load(const char* vertexProgram, const char* fragmentProgram, const char* geometryProgram = NULL,
-              int GS_inputPrimitiveType = GL_TRIANGLES, int GS_outputPrimitiveType = GL_TRIANGLE_STRIP,
-              int GS_maxVerticesOut = 3);
+              int GS_inputPrimitiveType = 0, int GS_outputPrimitiveType = 0, int GS_maxVerticesOut = 0);
     /**
-     *	Unload the gpu program from the memory
+     *	Unload all shader and the program
      */
     void unload();
 
     /**
-     *	Select this gpu program to render the following geometry
+     *	Bind this GPU Program for rendering
      */
     void bindGPUProgram() const;
     /**
-     *	Deselect the GPUprogram
+     *	Unbind the active GPU Program
      */
     static void unbindGPUProgram();
 
     /**
-     *	Get uniform variable location based on its name
+     *	Return the uniform location for a uniform variable
      *
-     * @param uniformName : uniform name
+     * @param uniformName : uniform variable name
      *
-     * (then to affect use glUniformXfARB or glUniformXfvARB)
+     * @return uniform location
      */
     GLuint getUniformLocation(const char* uniformName) const;
+
     /**
-     *	Get attribute variable location based on its name
-     *
-     * @param attributeName : attribute name
+     *	Set a texture unit to a uniform sampler location
      */
-    GLuint getAttributeLocation(char* attributeName) const;
+    static void setTextureToUniform(GLuint uniformLocation, GLuint textureUnit);
+
     /**
-     *	Set a texture unit number to a uniform
+     *	Return this GPU Program ID
      *
-     * @param uniformLocation : the texture sampler uniform location
-     * @param textureUnitNumber : the number of the associated texture unit
+     * @return program id
      */
-    static void setTextureToUniform(GLuint uniformLocation, int textureUnitNumber);
+    GLuint getID() const;
 };
 
 #endif

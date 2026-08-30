@@ -1,4 +1,3 @@
-
 /**********************************************************************\
 * AUTHOR : HILLAIRE Sébastien
 *
@@ -15,31 +14,29 @@
 
 #if defined(WIN32)
 #include <Windows.h>
-#elif defined(LINUX)
+#elif defined(LINUX) || defined(__linux__)
 #include <unistd.h>
 #endif
 
-#ifdef GL_TIME_ELAPSED_EXT
-
-// #define GL_TIME_ELAPSED_EXT 0x88BF
-// #define GL_TIMESTAMP        0x8E28
-
-GpuTimerQuery::GpuTimerQuery() {
+GpuTimerQuery::GpuTimerQuery() : timeQueryObject(0), timeElapsed(0) {
     glGenQueries(1, &this->timeQueryObject);
 }
 
 GpuTimerQuery::~GpuTimerQuery() {
-    glDeleteQueries(1, &this->timeQueryObject);
+    if (this->timeQueryObject != 0) {
+        glDeleteQueries(1, &this->timeQueryObject);
+        this->timeQueryObject = 0;
+    }
 }
 
-GpuTimerQuery::GpuTimerQuery(GpuTimerQuery&) {}
+GpuTimerQuery::GpuTimerQuery(GpuTimerQuery&) : timeQueryObject(0), timeElapsed(0) {}
 
 void GpuTimerQuery::beginQuery() {
-    glBeginQuery(GL_TIME_ELAPSED_EXT, this->timeQueryObject);
+    glBeginQuery(GL_TIME_ELAPSED, this->timeQueryObject);
 }
 
 void GpuTimerQuery::endQuery() {
-    glEndQuery(GL_TIME_ELAPSED_EXT);
+    glEndQuery(GL_TIME_ELAPSED);
 }
 
 bool GpuTimerQuery::isResultAvailable() {
@@ -48,26 +45,21 @@ bool GpuTimerQuery::isResultAvailable() {
     return (available == GL_TRUE);
 }
 
-GLuint64EXT GpuTimerQuery::getElapsedTime() {
-    // glGetQueryObjectui64vEXT(this->timeQueryObject, GL_QUERY_RESULT, &this->timeElapsed);
-
-    this->timeElapsed = 0;
+GLuint64 GpuTimerQuery::getElapsedTime() {
+    glGetQueryObjectui64v(this->timeQueryObject, GL_QUERY_RESULT, &this->timeElapsed);
     return this->timeElapsed;
 }
 
-GLuint64EXT GpuTimerQuery::getElapsedTimeWaiting(unsigned int waitTime) {
+GLuint64 GpuTimerQuery::getElapsedTimeWaiting(unsigned int waitTime) {
     GLint available = GL_FALSE;
-    do {  // wait until result is available
+    do {
         glGetQueryObjectiv(this->timeQueryObject, GL_QUERY_RESULT_AVAILABLE, &available);
-        if (available != GL_TRUE) break;
+        if (available == GL_TRUE) break;
 #if defined(WIN32)
-        Sleep((DWORD)waitTime);
-#elif defined(LINUX)
-        usleep((unsigned long)ms * 1000);
+        Sleep(static_cast<DWORD>(waitTime));
+#elif defined(LINUX) || defined(__linux__)
+        usleep(static_cast<useconds_t>(waitTime) * 1000);
 #endif
     } while (true);
-    // get and return result
     return this->getElapsedTime();
 }
-
-#endif  // GL_TIME_ELAPSED_EXT
