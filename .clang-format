@@ -10,18 +10,7 @@ BreakBeforeBraces: Attach
 AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Inline
-SortIncludes: CaseSensitive
-IncludeCategories:
-  - Regex:           '^<GL/glew.h>'
-    Priority:        -10
-  - Regex:           '^<glew/.*'
-    Priority:        -9
-  - Regex:           '^<GL/.*'
-    Priority:        -5
-  - Regex:           '^<imgui.*'
-    Priority:        1
-  - Regex:           '^<.*'
-    Priority:        2
-  - Regex:           '.*'
-    Priority:        3
+SortIncludes: Never
+IndentPPDirectives: None
+IncludeBlocks: Preserve
 ...
