@@ -28,6 +28,20 @@ Based on the research and demo by **Sébastien Hillaire** (*"Volumetric Light Sc
                                              *  *  *
 ```
 
+### Visual Highlights & Screenshots
+
+| 🌟 Volumetric Scattering & Dynamic Shadows | 🎛️ Interactive Controls & Telemetry HUD |
+| :---: | :---: |
+| ![Volumetric Scattering](docs/images/01_volumetric_scattering_hero.png) | ![ImGui & HUD Overlay](docs/images/02_imgui_controls_telemetry.png) |
+
+| 💡 Moving Light Dynamic Crepuscular Rays | ⚡ Fast Quarter-Res TAA Mode (`--res-div 4`) |
+| :---: | :---: |
+| ![Animated Light](docs/images/03_animated_moving_light.png) | ![Fast Quarter Res TAA](docs/images/04_fast_quarter_res_taa.png) |
+
+| 🎯 Visual Golden Reference Regression Suite (`task test:golden`) |
+| :---: |
+| ![Visual Golden Regression](docs/images/05_visual_regression_golden_validation.png) |
+
 ### Key Technical Capabilities
 
 - **Raymarched In-Scattering**: Screen-space raymarching through dynamic participating media with configurable sample counts (4 to 64 steps) and noise jittering.

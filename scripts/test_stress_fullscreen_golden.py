@@ -4,7 +4,9 @@ Stress test and Golden Reference Suite for Static & Animated Configurations.
 Verifies pixel-exact deterministic rendering across full pipeline (Light motion, TAA, Blur, Res-div).
 """
 
+import os
 import sys
+import shutil
 import subprocess
 from pathlib import Path
 from PIL import Image
@@ -101,10 +103,16 @@ def run_test():
     
     all_ok = True
     results = []
+    use_gpu = os.environ.get("USE_GPU") == "1"
+    xvfb_prefix = [] if use_gpu else (["xvfb-run", "-a", "-s", "-screen 0 1920x1200x24"] if shutil.which("xvfb-run") else [])
+    if xvfb_prefix:
+        print("ℹ️  Running with xvfb-run (software rasterizer llvmpipe, 1920x1200 deterministic)...")
+    else:
+        print("⚡ Running directly with hardware GPU acceleration...")
     for name, ref_path, dump_name, diff_name, comp_name, args in targets:
         dump_path = TMP_DIR / dump_name
         print(f"\n[{name}] Verifying...")
-        cmd = [str(binary)] + args + ["--dump-frame", str(dump_path)]
+        cmd = xvfb_prefix + [str(binary)] + args + ["--dump-frame", str(dump_path)]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
         
         ok, msg = compare_images(dump_path, ref_path, tolerance_mse=15.0)

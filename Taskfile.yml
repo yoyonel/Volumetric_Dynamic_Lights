@@ -106,6 +106,13 @@ tasks:
       - python3 scripts/test_stress_fullscreen_golden.py
       - echo "✅ Golden reference regression tests passed."
 
+  showcase:
+    desc: 'Generate documentation and PR showcase screenshots (docs/images/)'
+    aliases: [screenshots]
+    cmds:
+      - python3 scripts/generate_showcase_screenshots.py
+      - echo "📸 Showcase screenshots generated in docs/images/."
+
   ci:
     desc: 'Full Continuous Integration pipeline (lint + build + golden tests)'
     cmds:
