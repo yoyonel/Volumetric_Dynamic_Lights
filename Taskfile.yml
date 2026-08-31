@@ -2,9 +2,9 @@
 version: '3'
 
 vars:
-  SRC_DIRS: 'OpenGL main.cpp'
+  SRC_DIRS: 'src'
   SRC_FILES:
-    sh: find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) | tr '\n' ' ' && echo "main.cpp"
+    sh: find src -type f \( -name "*.cpp" -o -name "*.h" \) | tr '\n' ' '
   BUILD_DIR: 'build'
   NPROC:
     sh: nproc 2>/dev/null || echo 4
@@ -47,17 +47,15 @@ tasks:
         --suppress=unusedFunction
         --suppress=useInitializationList
         --suppress=preprocessorErrorDirective
+        --suppress=normalCheckLevelMaxBranches
         --suppress="*:deps/*"
         --error-exitcode=0
         --language=c++
         --std=c++14
-        -IOpenGL
-        -IOpenGL/MathLib
-        -IOpenGL/ShaderManager
-        -IOpenGL/TextureManager
+        -Isrc
         -Ideps/imgui
         -Ideps/imgui/backends
-        OpenGL main.cpp
+        src
       - echo "✅ cppcheck analysis complete."
 
   tidy:
@@ -70,8 +68,19 @@ tasks:
     preconditions:
       - test -f {{.BUILD_DIR}}/compile_commands.json || (mkdir -p {{.BUILD_DIR}} && cd {{.BUILD_DIR}} && cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .. > /dev/null)
     cmds:
-      - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^(OpenGL/|main\.cpp)' 'OpenGL/.*|main\.cpp'
+      - run-clang-tidy -p {{.BUILD_DIR}} -j{{.NPROC}} -header-filter='^src/' 'src/.*'
       - echo "✅ Full clang-tidy analysis complete."
+
+  tidy:report:
+    desc: 'Generate comprehensive Clang-Tidy diagnostics report (.diagnostics/tidy_report.md)'
+    cmds:
+      - python3 scripts/diagnostics_tool.py --report
+
+  tidy:fix:
+    desc: 'Apply safe programmatic Clang-Tidy auto-fixes and reformat'
+    cmds:
+      - python3 scripts/diagnostics_tool.py --fix-safe
+      - task: fmt
 
   lint:
     desc: 'Fast incremental lint (formatting check + cppcheck + clang-tidy)'
@@ -81,9 +90,9 @@ tasks:
       - task: tidy
 
   lint:clean:
-    desc: 'Clean all lint and analysis caches (.lint_cache, .cppcheck_cache)'
+    desc: 'Clean all lint and analysis caches (.lint_cache, .cppcheck_cache, .diagnostics)'
     cmds:
-      - rm -rf .lint_cache .cppcheck_cache
+      - rm -rf .lint_cache .cppcheck_cache .diagnostics
       - echo "🧹 Lint caches cleared."
 
   check:
@@ -91,12 +100,33 @@ tasks:
     cmds:
       - task: lint
 
+  test:golden:
+    desc: 'Run deterministic golden reference visual regression tests'
+    cmds:
+      - python3 scripts/test_stress_fullscreen_golden.py
+      - echo "✅ Golden reference regression tests passed."
+
+  showcase:
+    desc: 'Generate documentation and PR showcase screenshots (docs/images/)'
+    aliases: [screenshots]
+    cmds:
+      - python3 scripts/generate_showcase_screenshots.py
+      - echo "📸 Showcase screenshots generated in docs/images/."
+
+  ci:
+    desc: 'Full Continuous Integration pipeline (lint + build + golden tests)'
+    cmds:
+      - task: fmt:check
+      - task: cppcheck
+      - task: tidy
+      - make build
+      - task: test:golden
+      - echo "🎉 CI Pipeline successfully completed!"
+
   loc:
     desc: 'Count lines of code in domain sources'
     aliases: [stats]
     cmds:
       - >
         echo "=== Domain C++ Sources LOC ===";
-        find OpenGL -type f \( -name "*.cpp" -o -name "*.h" \) -exec wc -l {} + | sort -n;
-        echo "=== main.cpp LOC ===";
-        wc -l main.cpp
+        find src -type f \( -name "*.cpp" -o -name "*.h" \) | xargs wc -l | sort -n

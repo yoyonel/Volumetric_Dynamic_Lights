@@ -1,0 +1,15 @@
+uniform mat4 viewProjMat;
+uniform mat4 objectMat;
+
+varying float3 vtxNormal;
+varying float4 vtxColor;
+varying float4 vtxPosition;
+
+void main()
+{
+    vtxPosition = objectMat * gl_Vertex;
+    vtxNormal   = mat3(objectMat) * gl_Normal;
+    vtxColor    = gl_Color;
+    
+    gl_Position = viewProjMat * vtxPosition;
+}

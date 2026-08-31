@@ -1,0 +1,10 @@
+varying float2 uv;
+
+uniform float4 blurDirStep;
+uniform sampler2D textureSrc;
+
+void main()
+{
+    uv = gl_MultiTexCoord0.st;
+    gl_Position = float4(gl_Vertex.xy, 0.0, 1.0);
+}

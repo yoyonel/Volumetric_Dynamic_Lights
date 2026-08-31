@@ -1,10 +1,7 @@
-
-varying float2      uv;
+varying float2 uv;
 
 void main()
 {
     uv = gl_MultiTexCoord0.st;
-
-    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
+    gl_Position = float4(gl_Vertex.xy, 0.0, 1.0);
 }
-

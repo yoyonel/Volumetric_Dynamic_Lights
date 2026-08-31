@@ -1,0 +1,44 @@
+{
+  "lsp": {
+    "clangd": {
+      "initialization_options": {
+        "fallbackFlags": [
+          "-std=c++14",
+          "-D__linux__=1",
+          "-Isrc",
+          "-Ideps/imgui",
+          "-Ideps/imgui/backends"
+        ]
+      },
+      "arguments": [
+        "--compile-commands-dir=build",
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu",
+        "-j=8"
+      ]
+    }
+  },
+  "languages": {
+    "C++": {
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": "clang-format"
+        }
+      }
+    },
+    "C": {
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": "clang-format"
+        }
+      }
+    },
+    "GLSL": {
+      "tab_size": 4
+    }
+  }
+}
